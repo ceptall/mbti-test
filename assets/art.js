@@ -123,7 +123,7 @@
     const spark = (x, y, s, c, op) =>
       `<path d="M${x} ${y - s}q${s * 0.18} ${s * 0.82} ${s} ${s}q-${s * 0.82} ${s * 0.18}-${s} ${s}q-${s * 0.18}-${s * 0.82}-${s}-${s}q${s * 0.82}-${s * 0.18} ${s}-${s}z" fill="${c}" opacity="${op}"/>`;
 
-    const viewBox = o.crop ? "64 46 172 172" : "0 0 300 300";
+    const viewBox = o.crop ? "56 48 188 188" : "0 0 300 300";
 
     let extras = "";
     if (acc.includes("glasses"))
