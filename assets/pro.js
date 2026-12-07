@@ -18,7 +18,9 @@
       benefitId: "",
       portalUrl: "",
       priceText: "$2.99",
-      priceNote: "1회 결제 · ceptall 심화 리포트 패스",
+      // 기간제 이용권 — 결제일(또는 Polar expires_at)부터 accessDays일
+      accessDays: 30,
+      priceNote: "30일 이용권 · MBTI·이상형 심화 리포트",
       productName: "MBTI 심화 리포트",
       storageKey: "ceptall_pro_purchase_v1",
       previewParam: "preview",
@@ -31,6 +33,7 @@
   const state = {
     preview: false,
     purch: null,
+    expired: false,
     type: null,
     ratios: null,
     busy: false
@@ -87,10 +90,40 @@
   }
   function savePurchase(rec) {
     state.purch = rec;
+    state.expired = false;
     try { localStorage.setItem(CONFIG.storageKey, JSON.stringify(rec)); } catch (e) {}
   }
+  // 기간제 이용권 — 만료 시각(없으면 확인 시점 + accessDays)이 지나면 잠근다
+  function recordExpiry(rec) {
+    if (!rec) return null;
+    if (rec.expiresAt) {
+      const t = Date.parse(rec.expiresAt);
+      if (!isNaN(t)) return t;
+    }
+    const at = Date.parse(rec.at || "");
+    const days = Number(CONFIG.accessDays);
+    if (!isNaN(at) && days > 0) return at + days * 86400000;
+    return null;
+  }
+  function recordValid(rec) {
+    if (!rec || !(rec.licenseKey || rec.code)) return false;
+    if (rec.status && rec.status !== "granted") return false;
+    const t = recordExpiry(rec);
+    return t === null || t > Date.now();
+  }
+  function expirePurchase() {
+    state.purch = null;
+    state.expired = true;
+    try { localStorage.removeItem(CONFIG.storageKey); } catch (e) {}
+  }
+  function fmtDay(iso) {
+    const t = Date.parse(iso || "");
+    if (isNaN(t)) return "";
+    const d = new Date(t);
+    return d.getFullYear() + "." + ("0" + (d.getMonth() + 1)).slice(-2) + "." + ("0" + d.getDate()).slice(-2);
+  }
   function isUnlocked() {
-    return !!(state.preview || (state.purch && (state.purch.licenseKey || state.purch.code)));
+    return !!(state.preview || recordValid(state.purch));
   }
   function maskCode(c) {
     if (!c) return "";
@@ -143,7 +176,7 @@
 
   function acceptedRecord(key, activationId, data) {
     const d = data || {};
-    return {
+    const rec = {
       licenseKey: key,
       code: key,
       activationId: activationId || (d.activation && d.activation.id) || "",
@@ -153,6 +186,11 @@
       product: CONFIG.productName,
       at: new Date().toISOString()
     };
+    // Polar가 만료 시각을 주지 않으면 확인 시점부터 accessDays일로 계산한다.
+    if (!rec.expiresAt && Number(CONFIG.accessDays) > 0)
+      rec.expiresAt = new Date(Date.parse(rec.at) + Number(CONFIG.accessDays) * 86400000).toISOString();
+    rec.checkedAt = rec.at;
+    return rec;
   }
 
   // 이용권 코드(License Key)를 Polar로 확인한다. validate → (404면) activate
@@ -162,7 +200,7 @@
     if (!polarReady())
       return {
         ok: false,
-        msg: "Polar 연동 준비 중이에요. Organization ID와 Checkout Link가 연결되면 이용권 코드를 바로 확인할 수 있어요. 지금은 ‘심화 미리보기 체험’으로 심화 화면을 확인할 수 있어요."
+        msg: "Polar 연동 준비 중이에요. Organization ID가 연결되면 이용권 코드를 바로 확인할 수 있어요."
       };
 
     // 코드는 대문자로 발급되므로, 소문자로 붙여넣은 경우 한 번 더 시도한다.
@@ -182,12 +220,16 @@
         netError = true;
         break;
       }
-      if (r.ok)
+      if (r.ok) {
+        const rec = acceptedRecord(tries[i], "", r.data);
+        if (!recordValid(rec))
+          return { ok: false, msg: "이용권 코드의 이용 기간이 끝났거나 사용이 중지됐어요. Polar 고객 포털에서 상태를 확인하거나 새 이용권을 구매해 주세요." };
         return {
           ok: true,
-          rec: acceptedRecord(tries[i], "", r.data),
+          rec: rec,
           msg: "이용권 코드가 확인됐어요. 심화 리포트를 열었습니다."
         };
+      }
       if (r.status === 404) { notFound = true; continue; }
       if (r.status === 400)
         return { ok: false, msg: "이용권 코드의 사용 한도를 넘었어요. Polar 고객 포털에서 남은 사용량을 확인해 주세요." };
@@ -214,9 +256,12 @@
         if (a.ok) {
           const actId = (a.data && a.data.id) || "";
           const lk = (a.data && a.data.license_key) || a.data || {};
+          const rec = acceptedRecord(tries[i], actId, lk);
+          if (!recordValid(rec))
+            return { ok: false, msg: "이용권 코드의 이용 기간이 끝났거나 사용이 중지됐어요. Polar 고객 포털에서 상태를 확인하거나 새 이용권을 구매해 주세요." };
           return {
             ok: true,
-            rec: acceptedRecord(tries[i], actId, lk),
+            rec: rec,
             msg: "이용권 코드가 확인됐어요. 심화 리포트를 열었습니다."
           };
         }
@@ -232,6 +277,62 @@
       ok: false,
       msg: "이용권 코드를 확인하지 못했어요. 결제 완료 메일이나 Polar 고객 포털에 있는 코드를 그대로 붙여넣어 주세요."
     };
+  }
+
+  /* ---------- 페이지 로드 시 기간 · 상태 재검증 ----------
+     · 저장된 만료 시각이 지났으면 네트워크 없이 바로 잠근다.
+     · Polar에 다시 물어 status가 granted가 아니면 잠근다.
+     · 네트워크·서버 오류에서는 결제한 사람을 잠그지 않도록 저장된 기록을 둔다.
+  ------------------------------------------------ */
+  async function revalidatePurchase() {
+    const rec = state.purch;
+    if (!rec || state.preview) return;
+    const exp = recordExpiry(rec);
+    if (exp !== null && exp <= Date.now()) { expirePurchase(); return; }
+    if (!polarReady()) return;
+    const key = rec.licenseKey || rec.code;
+    let r;
+    try {
+      r = await polarCall("validate", polarBody(key));
+    } catch (e) {
+      return;
+    }
+    if (r.ok) {
+      const d = r.data || {};
+      const status = d.status || "granted";
+      if (status !== "granted") { expirePurchase(); return; }
+      const next = Object.assign({}, rec, {
+        status: status,
+        expiresAt: d.expires_at || rec.expiresAt || null,
+        checkedAt: new Date().toISOString()
+      });
+      if (!recordValid(next)) { expirePurchase(); return; }
+      savePurchase(next);
+      return;
+    }
+    if (r.status === 404) {
+      // 기기 활성화가 필요한 상품이면 validate가 404다. activate로 한 번 더 확인한다.
+      let a;
+      try {
+        a = await polarCall("activate", Object.assign(polarBody(key), { label: deviceLabel() }));
+      } catch (e) {
+        return;
+      }
+      if (a.ok) {
+        const lk = (a.data && a.data.license_key) || a.data || {};
+        const next = Object.assign({}, rec, {
+          status: lk.status || "granted",
+          expiresAt: lk.expires_at || rec.expiresAt || null,
+          checkedAt: new Date().toISOString()
+        });
+        if (!recordValid(next)) { expirePurchase(); return; }
+        savePurchase(next);
+        return;
+      }
+      if (a.status === 404) { expirePurchase(); return; } // 없는 코드 = 회수·삭제된 이용권
+      return; // 403(활성화 한도) 등은 저장된 기록 유지
+    }
+    // 5xx·기타 오류는 서버 점검으로 보고 저장된 기록을 유지한다.
   }
 
   /* =========================================================
@@ -707,6 +808,7 @@
   }
 
   function lockHTML() {
+    const forSale = !!CONFIG.checkoutUrl;
     const feats = [
       "<b>연애·결혼 심층</b> — 잘 맞는/주의할 유형 TOP 3, 갈등 패턴과 화해 문장",
       "<b>소비·재테크</b> — 충동소비 트리거, 새는 지점, 나에게 맞는 저축·투자",
@@ -715,17 +817,22 @@
     ];
     return '<div class="pro-lock">' +
       '<div class="lock-ico">🔒</div>' +
-      "<h3>MBTI 심화 리포트 전체 열기 — " + esc(CONFIG.priceText) + "</h3>" +
+      "<h3>MBTI 심화 리포트 전체 열기" + (forSale ? " — " + esc(CONFIG.priceText) : "") + "</h3>" +
+      (state.expired
+        ? '<div class="pro-notice is-err" style="margin-bottom:12px"><span>⏳</span><span>이용권 이용 기간(' + esc(String(CONFIG.accessDays)) + '일)이 끝나 잠금 상태로 돌아갔어요. 새 이용권 코드를 입력하면 다시 열려요.</span></div>'
+        : "") +
       '<p class="lock-desc">지금 본 무료 결과는 유형과 기본 성향까지예요. 심화 리포트는 <b>내 응답 비율(E/I·S/N·T/F·J/P)</b>까지 반영해서 연애·돈·일을 따로 더 깊게 봐요.</p>' +
       '<ul class="pro-feats">' + feats.map((f) => '<li><span class="tick">✦</span><span>' + f + "</span></li>").join("") + "</ul>" +
-      '<div class="pro-price-row"><span class="pro-price">' + esc(CONFIG.priceText) + "<small>" + esc(CONFIG.priceNote) + "</small></span></div>" +
-      '<button class="pro-cta" type="button" data-pro-act="open">심화 리포트 전체 열기 · ' + esc(CONFIG.priceText) + "</button>" +
-      '<div class="pro-cta-line"><button class="pro-cta is-ghost" type="button" data-pro-act="key">이용권 코드 입력</button></div>' +
-      '<div class="pro-mini-links">' +
-      '<button class="pro-linkbtn" type="button" data-pro-act="preview-on">심화 미리보기 체험</button>' +
-      (CONFIG.checkoutUrl ? '<a class="pro-linkbtn" href="' + esc(CONFIG.checkoutUrl) + '" target="_blank" rel="noopener">Polar 결제 페이지 미리 보기</a>' : "") +
-      "</div>" +
-      '<p class="pro-lockfoot">결제 1건으로 ceptall 심화 리포트가 열려요. Polar 결제 후 발급되는 이용권 코드(License Key)를 입력하면 이 브라우저에 저장돼 다음에도 유지됩니다.</p>' +
+      (forSale
+        ? '<div class="pro-price-row"><span class="pro-price">' + esc(CONFIG.priceText) + "<small>" + esc(CONFIG.priceNote) + "</small></span></div>" +
+          '<button class="pro-cta" type="button" data-pro-act="open">심화 리포트 전체 열기 · ' + esc(CONFIG.priceText) + "</button>" +
+          '<div class="pro-cta-line"><button class="pro-cta is-ghost" type="button" data-pro-act="key">이용권 코드 입력</button></div>'
+        : '<div class="pro-cta-line"><button class="pro-cta" type="button" data-pro-act="key">이용권 코드 입력하고 열기</button></div>') +
+      '<p class="pro-lockfoot">' +
+      (forSale
+        ? esc(String(CONFIG.accessDays)) + "일 이용권이에요. Polar 결제 후 발급되는 이용권 코드(License Key)를 입력하면 이 브라우저에 저장돼 " + esc(String(CONFIG.accessDays)) + "일 동안 유지됩니다."
+        : "이용권 코드(License Key)가 있으면 심화 리포트를 볼 수 있어요. 코드를 입력하면 이 브라우저에 저장돼 " + esc(String(CONFIG.accessDays)) + "일 동안 유지됩니다.") +
+      "</p>" +
       "</div>" + teaserHTML(state.type);
   }
 
@@ -734,8 +841,9 @@
       return '<div class="pro-openbar is-preview"><span class="dot-live"></span><span>심화 미리보기 모드예요 — 실제 결제 없이 열린 화면</span>' +
         '<button class="ob-btn" type="button" data-pro-act="preview-off">끄기</button></div>';
     }
+    const until = state.purch ? fmtDay(state.purch.expiresAt) : "";
     return '<div class="pro-openbar"><span class="dot-live"></span><span>심화 리포트 열림 · 이용권 코드 ' +
-      maskCode((state.purch && (state.purch.licenseKey || state.purch.code)) || "") + "</span>" +
+      maskCode((state.purch && (state.purch.licenseKey || state.purch.code)) || "") + (until ? " · " + until + "까지" : "") + "</span>" +
       '<button class="ob-btn" type="button" data-pro-act="key">이용권 코드 변경</button></div>';
   }
 
@@ -826,8 +934,8 @@
       '<button class="pm-x" type="button" data-pro-close="1" aria-label="닫기">✕</button></div>' +
       '<p class="pm-desc">' +
       (isPay
-        ? "결제 1건으로 ceptall 심화 리포트가 열려요. Polar 결제창에서 결제를 마치면 이용권 코드(License Key)가 메일과 Polar 고객 포털에 발급되고, 그 코드를 아래에 입력하면 이 브라우저에 저장돼 다음에도 열려요."
-        : "Polar 결제를 마치면 이용권 코드(License Key)가 결제 메일과 고객 포털에 발급돼요. 받은 코드를 그대로 붙여넣으면 확인 후 잠금이 풀리고, 한 번 확인된 코드는 이 브라우저에 저장돼 계속 열려요.") +
+        ? "결제 1건으로 ceptall 심화 리포트가 " + esc(String(CONFIG.accessDays)) + "일 동안 열려요. Polar 결제창에서 결제를 마치면 이용권 코드(License Key)가 메일과 Polar 고객 포털에 발급되고, 그 코드를 아래에 입력하면 이 브라우저에 저장돼 다음에도 열려요."
+        : "Polar 결제를 마치면 이용권 코드(License Key)가 결제 메일과 고객 포털에 발급돼요. 받은 코드를 그대로 붙여넣으면 확인 후 잠금이 풀리고, 한 번 확인된 코드는 이 브라우저에 저장돼 " + esc(String(CONFIG.accessDays)) + "일 동안 열려 있어요.") +
       "</p>" +
       (isPay
         ? '<div class="pro-box"><div class="bx-t"><b>' + esc(CONFIG.productName) + '</b><span>' + esc(CONFIG.priceText) + "</span></div>" +
@@ -839,7 +947,7 @@
         ? '<button class="pro-cta' + (noLink ? " is-off" : "") + '" type="button" data-pro-pay="1">' +
           (noLink ? "Polar 연동 준비 중" : "Polar 결제창 열기 · " + esc(CONFIG.priceText)) + "</button>" +
           (noLink
-            ? '<div class="pro-notice" style="margin-top:10px"><span>🛠</span><span>Polar 결제 링크 연동 준비 중이에요. 이미 결제하셨다면 아래에 이용권 코드(License Key)를 입력해 주세요. 운영자는 <b>?preview=pro</b>로 심화 화면을 검수할 수 있습니다.</span></div>'
+            ? '<div class="pro-notice" style="margin-top:10px"><span>🛠</span><span>결제 링크가 아직 연결되지 않았어요. 이용권 코드(License Key)가 있으면 아래에 입력해 주세요.</span></div>'
             : "") +
           '<hr class="pro-hr" />'
         : "") +
@@ -1034,6 +1142,17 @@
   function init() {
     state.preview = state.preview || previewFromUrl();
     state.purch = loadPurchase();
+
+    // 기간제 검증 — 만료됐거나 Polar에서 granted가 아니면 잠금 화면으로 되돌린다
+    if (state.purch) {
+      const exp = recordExpiry(state.purch);
+      if (exp !== null && exp <= Date.now()) {
+        expirePurchase();
+        rerender();
+      } else {
+        revalidatePurchase().then(function () { rerender(); });
+      }
+    }
 
     modalEl = document.createElement("div");
     modalEl.className = "pro-modal";
