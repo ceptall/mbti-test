@@ -380,8 +380,8 @@
     s += same(0) ? 3 : 7; // E/I
     s += same(2) ? 3 : 7; // T/F
     // 무료 결과에서 손수 고른 궁합·주의 궁합을 존중해서 가산·감산
-    if (((t.best) || []).indexOf(base) >= 0) s += 8;
-    if (((tb && tb.best) || []).indexOf(other) >= 0) s += 6;
+    if (((t.best) || []).indexOf(base) >= 0) s += 12;
+    if (((tb && tb.best) || []).indexOf(other) >= 0) s += 8;
     if (((t.worst) || []).indexOf(base) >= 0) s -= 14;
     if (((tb && tb.worst) || []).indexOf(other) >= 0) s -= 10;
 
