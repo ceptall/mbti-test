@@ -223,9 +223,6 @@
         <p style="margin-top:12px">${t.worstWhy}</p>
       </div>
 
-      <!-- 유료 심화 리포트 (assets/pro.js) -->
-      <div id="mbti-pro"></div>
-
       <div class="share">
         <p>내 유형을 친구에게 알려주세요</p>
         <div class="btn-row">
@@ -237,6 +234,9 @@
           <button class="btn btn-ghost" id="types-btn" type="button">16유형 전체 보기</button>
         </div>
       </div>
+
+      <!-- 유료 심화 리포트 (assets/pro.js) -->
+      <div id="mbti-pro"></div>
     `;
 
     requestAnimationFrame(() => {
