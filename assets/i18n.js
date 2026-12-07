@@ -13,6 +13,7 @@
 
   var LANGS = ["ko", "en", "ja", "es", "zh"];
   var NATIVE = { ko: "한국어", en: "English", ja: "日本語", es: "Español", zh: "中文" };
+  var V = "20261208a"; // 사전 캐시 버스터
   var STORE = "ceptall_lang";
   var NS = "MBTI_LANG";
   var DATA = ["TYPES", "QUESTIONS", "AXIS_INFO", "MBTI_DEEP"];
@@ -101,14 +102,14 @@
   var keysLoaded = null;
   function loadKeys() {
     if (w.MBTI_KEYS) return Promise.resolve();
-    if (!keysLoaded) keysLoaded = loadScript("assets/lang/_keys.js");
+    if (!keysLoaded) keysLoaded = loadScript("assets/lang/_keys.js?v=" + V);
     return keysLoaded;
   }
 
   function load(l) {
     if (l === "ko" || dicts[l]) return Promise.resolve();
     return loadKeys()
-      .then(function () { return loadScript("assets/lang/" + l + ".js"); })
+      .then(function () { return loadScript("assets/lang/" + l + ".js?v=" + V); })
       .then(function () {
         var raw = (w[NS] && w[NS][l]) || {};
         var map = {};
