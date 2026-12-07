@@ -398,18 +398,11 @@
       .map((p) => (p.same ? PAIR[p.ax.key].same : PAIR[p.ax.key].diff))
       .join(" ") + " 잘 맞아요." +
       (loveT ? " " + other + "는 " + loveT + (hasBatchim(loveT) ? "이에요." : "예요.") : "");
-    const risk = picks.length > 1
-      ? (picks[1].same ? PAIR[picks[1].ax.key].sameRisk : PAIR[picks[1].ax.key].diffRisk)
-      : "서로의 속도를 한 번씩 확인하면 오래 갈 수 있어요.";
-
-    // 주의 궁합용 문장 — 가장 크게 갈리는 축의 위험과 화해법
-    const primary = diffAxes[0] || sameAxes[0];
-    const badWhy = primary
-      ? (diffAxes[0] ? PAIR[primary.key].diffRisk : PAIR[primary.key].sameRisk)
-      : "서로의 속도를 한 번씩 확인하면 오래 갈 수 있어요.";
-    const fix = diffAxes[0] ? CONFLICT[diffAxes[0].key].fix : "서로의 속도를 한 번씩 확인하기.";
-
-    return { code: other, score: clamp(s, 25, 97), why: why, risk: risk, badWhy: badWhy, fix: fix, nick: t.nick };
+    return {
+      code: other, score: clamp(s, 25, 97), why: why, nick: t.nick,
+      diffKeys: diffAxes.map((a) => a.key),
+      sameKey: sameAxes[0] ? sameAxes[0].key : ""
+    };
   }
 
   function compatLists(base) {
@@ -524,8 +517,18 @@
     }
   }
 
+  // 카드마다 다른 축을 짚어 주려고 순위로 축을 돌려 쓴다
+  function pickAxis(r, rank) {
+    const diffs = (r.diffKeys && r.diffKeys.length) ? r.diffKeys : null;
+    if (diffs) return { key: diffs[(rank - 1) % diffs.length], diff: true };
+    return { key: r.sameKey || "TF", diff: false };
+  }
+
   function compatRow(r, rank, isWarn) {
     const t = TYPES()[r.code];
+    const pick = pickAxis(r, rank);
+    const p = PAIR[pick.key] || PAIR.TF;
+    const c = CONFLICT[pick.key] || CONFLICT.TF;
     return '<div class="pc-row' + (isWarn ? " is-warn" : "") + '">' +
       '<div class="pc-top"><span class="pc-rank">' + rank + '</span>' +
       '<span class="pc-face">' + faceOf(r.code) + '</span>' +
@@ -534,10 +537,10 @@
       '<div class="pc-bar"><i style="width:' + r.score + '%"></i></div>' +
       (t && t.line ? '<p class="pc-meta">“' + esc(t.line) + '”</p>' : "") +
       (isWarn
-        ? '<p class="pc-bad">' + esc(r.badWhy) + '</p>' +
-          '<p class="pc-fix">이렇게 하면 덜 부딪혀요 — ' + esc(r.fix) + '</p>'
+        ? '<p class="pc-bad">' + esc(pick.diff ? p.diffRisk : p.sameRisk) + '</p>' +
+          '<p class="pc-fix">이렇게 하면 덜 부딪혀요 — ' + esc(c.fix) + '</p>'
         : '<p>' + esc(r.why) + '</p>' +
-          '<p class="pc-risk">' + esc(r.risk) + '</p>') +
+          '<p class="pc-risk">' + esc(pick.diff ? p.diffRisk : p.sameRisk) + '</p>') +
       "</div>";
   }
 
