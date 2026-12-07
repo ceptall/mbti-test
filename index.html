@@ -26,8 +26,8 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="style.css?v=10" />
-  <link rel="stylesheet" href="assets/pro.css?v=10" />
+  <link rel="stylesheet" href="style.css?v=11" />
+  <link rel="stylesheet" href="assets/pro.css?v=11" />
   <!-- ceptall embed: report content height to the parent page so the iframe fits (no inner scroll) -->
   <script>
   (function () {
@@ -71,40 +71,41 @@
 <body>
   <main class="app">
     <header class="brand">
-      <span class="brand-mark"><span class="dot">✦</span>MBTI 랩</span>
-      <span class="brand-sub">TYPE &amp; TASTE</span>
+      <span class="brand-mark"><span class="dot">✦</span><span data-ui="brand">MBTI 랩</span></span>
+      <span class="brand-sub" data-ui="brandSub">TYPE &amp; TASTE</span>
+      <div class="lang-host" data-lang-host></div>
     </header>
 
     <!-- intro -->
     <section id="screen-intro" class="screen hidden">
-      <span class="pill">💜 연애 · 소비 성향 테스트</span>
-      <h1>내 MBTI로 보는<br /><em>연애와 소비</em></h1>
-      <p class="lead">12개의 질문으로 16가지 유형 중 내 유형을 찾아드려요. 연애 스타일부터 지름신 포인트, 찰떡궁합까지.</p>
+      <span class="pill" data-ui="intro.pill">💜 연애 · 소비 성향 테스트</span>
+      <h1 data-ui="intro.h1">내 MBTI로 보는<br /><em>연애와 소비</em></h1>
+      <p class="lead" data-ui="intro.lead">12개의 질문으로 16가지 유형 중 내 유형을 찾아드려요. 연애 스타일부터 지름신 포인트, 찰떡궁합까지.</p>
 
       <div class="hero">
         <div class="hero-stage" id="hero-stage"></div>
-        <span class="hero-badge">16유형 · 12문항 · 1분</span>
+        <span class="hero-badge" data-ui="intro.badge">16유형 · 12문항 · 1분</span>
       </div>
 
       <div class="stats">
-        <div class="stat"><b>12</b><span>질문</span></div>
-        <div class="stat"><b>1분</b><span>소요 시간</span></div>
-        <div class="stat"><b>16</b><span>MBTI 유형</span></div>
+        <div class="stat"><b>12</b><span data-ui="intro.q">질문</span></div>
+        <div class="stat"><b data-ui="intro.minVal">1분</b><span data-ui="intro.min">소요 시간</span></div>
+        <div class="stat"><b>16</b><span data-ui="intro.types">MBTI 유형</span></div>
       </div>
 
       <div style="margin-top:16px">
-        <button class="btn btn-primary" id="start-btn" type="button">테스트 시작하기 →</button>
+        <button class="btn btn-primary" id="start-btn" type="button" data-ui="intro.start">테스트 시작하기 →</button>
       </div>
 
-      <div class="strip-title">이런 유형들이 있어요</div>
+      <div class="strip-title" data-ui="intro.stripTitle">이런 유형들이 있어요</div>
       <div class="strip" id="strip"></div>
-      <p class="note">정답은 없어요. 평소의 나와 더 가까운 쪽을 골라주세요.</p>
+      <p class="note" data-ui="intro.note">정답은 없어요. 평소의 나와 더 가까운 쪽을 골라주세요.</p>
     </section>
 
     <!-- quiz -->
     <section id="screen-quiz" class="screen hidden">
       <div class="quiz-top">
-        <button class="icon-btn" id="quiz-back" type="button" aria-label="이전 질문">
+        <button class="icon-btn" id="quiz-back" type="button" aria-label="이전 질문" data-ui-attr="aria-label:quiz.back">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
         </button>
         <div class="progress"><i id="quiz-progress"></i></div>
@@ -118,8 +119,8 @@
       <div class="result-hero" id="result-hero"></div>
       <div id="result-content"></div>
       <footer class="foot">
-        MBTI 랩 · 12문항 연애·소비 성향 테스트<br />
-        MBTI는 공식 심리검사가 아니라 재미로 보는 성격 유형이에요.
+        <span data-ui="foot.1">MBTI 랩 · 12문항 연애·소비 성향 테스트</span><br />
+        <span data-ui="foot.2">MBTI는 공식 심리검사가 아니라 재미로 보는 성격 유형이에요.</span>
       </footer>
     </section>
     <!-- ===== ceptall (Concept all) cross-link footer ===== -->
@@ -193,16 +194,16 @@
       <span class="cept-logo" aria-hidden="true">C</span>
       <span class="cept-brand-txt"><b>ceptall</b><i>Concept all · ceptall.co.kr</i></span>
     </a>
-    <p class="cept-line">오늘의 스타일부터 한 끼 메뉴, 운세와 심리 테스트까지. ceptall.co.kr에서 이어서 즐겨보세요.</p>
+    <p class="cept-line" data-ui="cep.line">오늘의 스타일부터 한 끼 메뉴, 운세와 심리 테스트까지. ceptall.co.kr에서 이어서 즐겨보세요.</p>
     <div class="cept-cta">
-      <a class="cept-btn is-primary" href="https://ceptall.co.kr/" target="_top" rel="noopener">ceptall 홈 바로가기</a>
-      <a class="cept-btn" href="https://ceptall.co.kr/coupangbest/" target="_top" rel="noopener">오늘의 쿠팡 특가·베스트</a>
+      <a class="cept-btn is-primary" href="https://ceptall.co.kr/" target="_top" rel="noopener" data-ui="cep.home">ceptall 홈 바로가기</a>
+      <a class="cept-btn" href="https://ceptall.co.kr/coupangbest/" target="_top" rel="noopener" data-ui="cep.deal">오늘의 쿠팡 특가·베스트</a>
     </div>
     <nav class="cept-chips" aria-label="다른 테스트·운세·게임">
-        <a href="https://ceptall.co.kr/tarot-saju/" target="_top" rel="noopener">🔮 타로·사주</a>
-        <a href="https://ceptall.co.kr/what-to-eat/" target="_top" rel="noopener">🍚 오늘 뭐 먹지</a>
-        <a href="https://ceptall.co.kr/ideal-type/" target="_top" rel="noopener">💘 이상형 도감</a>
-        <a href="https://ceptall.co.kr/time-sense/" target="_top" rel="noopener">⏱ 시간 감각 게임</a>
+        <a href="https://ceptall.co.kr/tarot-saju/" target="_top" rel="noopener" data-ui="cep.tarot">🔮 타로·사주</a>
+        <a href="https://ceptall.co.kr/what-to-eat/" target="_top" rel="noopener" data-ui="cep.eat">🍚 오늘 뭐 먹지</a>
+        <a href="https://ceptall.co.kr/ideal-type/" target="_top" rel="noopener" data-ui="cep.ideal">💘 이상형 도감</a>
+        <a href="https://ceptall.co.kr/time-sense/" target="_top" rel="noopener" data-ui="cep.time">⏱ 시간 감각 게임</a>
     </nav>
   </section>
   </main>
@@ -210,24 +211,25 @@
   <!-- type sheet -->
   <div class="sheet-wrap" id="sheet">
     <div class="sheet-bg" id="sheet-bg"></div>
-    <div class="sheet" role="dialog" aria-modal="true" aria-label="16유형 전체">
+    <div class="sheet" role="dialog" aria-modal="true" aria-label="16유형 전체" data-ui-attr="aria-label:sheet.aria">
       <div class="sheet-grip"></div>
-      <h3>16가지 MBTI 유형</h3>
-      <p class="sub">궁금한 유형을 눌러 바로 결과를 볼 수 있어요.</p>
+      <h3 data-ui="sheet.title">16가지 MBTI 유형</h3>
+      <p class="sub" data-ui="sheet.sub">궁금한 유형을 눌러 바로 결과를 볼 수 있어요.</p>
       <div class="type-grid4" id="type-grid"></div>
       <div style="margin-top:14px">
-        <button class="btn btn-soft" id="sheet-close" type="button">닫기</button>
+        <button class="btn btn-soft" id="sheet-close" type="button" data-ui="sheet.close">닫기</button>
       </div>
     </div>
   </div>
 
   <div class="toast" id="toast"></div>
 
-  <script src="assets/pro-config.js?v=10"></script>
-  <script src="assets/pro-data.js?v=10"></script>
-  <script src="assets/art.js?v=10"></script>
-  <script src="assets/data.js?v=10"></script>
-  <script src="assets/app.js?v=10"></script>
-  <script src="assets/pro.js?v=10"></script>
+  <script src="assets/pro-config.js?v=11"></script>
+  <script src="assets/pro-data.js?v=11"></script>
+  <script src="assets/art.js?v=11"></script>
+  <script src="assets/data.js?v=11"></script>
+  <script src="assets/i18n.js?v=11"></script>
+  <script src="assets/app.js?v=11"></script>
+  <script src="assets/pro.js?v=11"></script>
 </body>
 </html>

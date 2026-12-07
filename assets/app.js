@@ -5,7 +5,15 @@
   "use strict";
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  const t = (s) => (window.I18N ? window.I18N.t(s) : s);
+  const ui = (k) => (window.I18N ? window.I18N.ui(k) : k);
+  const f = (s, v) => (window.I18N ? window.I18N.f(s, v) : s);
   const state = { idx: 0, answers: [], type: null, ratios: null, locked: false };
+
+  function langParam() {
+    const l = window.I18N ? window.I18N.lang() : "ko";
+    return l === "ko" ? "" : "&lang=" + l;
+  }
 
   /* ---------- toast / share ---------- */
   function toast(msg) {
@@ -18,7 +26,7 @@
   async function copy(text) {
     try {
       await navigator.clipboard.writeText(text);
-      toast("링크를 복사했어요");
+      toast(t("링크를 복사했어요"));
     } catch (e) {
       const ta = document.createElement("textarea");
       ta.value = text;
@@ -28,23 +36,31 @@
       ta.select();
       try {
         document.execCommand("copy");
-        toast("링크를 복사했어요");
+        toast(t("링크를 복사했어요"));
       } catch (err) {
-        toast("복사가 안 돼요");
+        toast(t("복사가 안 돼요"));
       }
       ta.remove();
     }
   }
   function shareUrl(code) {
-    return location.origin + location.pathname + "?type=" + code;
+    return location.origin + location.pathname + "?type=" + code + langParam();
   }
   function shareText(code) {
-    const t = TYPES[code];
-    return `나의 MBTI는 ${code} · ${t.nick}\n${t.line}\n\n연애: ${t.love.t}\n지름신 포인트: ${t.money.p[0]}`;
+    const ty = TYPES[code];
+    return f("{code} · {nick}\n{line}\n\n{loveLabel}: {love}\n{moneyLabel}: {money}", {
+      code: code,
+      nick: ty.nick,
+      line: ty.line,
+      loveLabel: t("연애"),
+      love: ty.love.t,
+      moneyLabel: t("지름신 포인트"),
+      money: ty.money.p[0]
+    });
   }
   async function shareResult() {
     const code = state.type;
-    const data = { title: "MBTI 연애·소비 성향 테스트", text: shareText(code), url: shareUrl(code) };
+    const data = { title: ui("meta.ogTitle"), text: shareText(code), url: shareUrl(code) };
     if (navigator.share) {
       try {
         await navigator.share(data);
@@ -69,8 +85,8 @@
 
   /* ---------- intro ---------- */
   function art(code, crop) {
-    const t = TYPES[code];
-    return Illust.charArt(Object.assign({ crop: !!crop }, t.art));
+    const ty = TYPES[code];
+    return Illust.charArt(Object.assign({ crop: !!crop }, ty.art));
   }
   function renderHero() {
     const picks = ["INFP", "ENFJ", "ESTP"];
@@ -92,7 +108,7 @@
     $("#quiz-count").textContent = `${state.idx + 1} / ${QUESTIONS.length}`;
     $("#quiz-back").disabled = state.idx === 0;
     $("#quiz-card").innerHTML = `
-      <div class="q-no">QUESTION ${String(state.idx + 1).padStart(2, "0")} · ${q.axis.split("").join(" / ")}</div>
+      <div class="q-no">${ui("quiz.qno")} ${String(state.idx + 1).padStart(2, "0")} · ${q.axis.split("").join(" / ")}</div>
       <h2 class="q-title">${q.q}</h2>
       <div class="opts">
         ${q.a
@@ -149,7 +165,7 @@
     const { code, ratios } = compute();
     state.type = code;
     state.ratios = ratios;
-    history.replaceState(null, "", "?type=" + code);
+    history.replaceState(null, "", "?type=" + code + (window.I18N && window.I18N.lang() !== "ko" ? "&lang=" + window.I18N.lang() : ""));
     renderResult();
     show("result");
   }
@@ -157,22 +173,22 @@
   /* ---------- result ---------- */
   function renderResult() {
     const code = state.type;
-    const t = TYPES[code];
-    if (!t) return;
+    const ty = TYPES[code];
+    if (!ty) return;
     const ratios = state.ratios || null;
 
     $("#result-hero").innerHTML = art(code, false);
 
     $("#result-content").innerHTML = `
-      <div class="result-label">YOUR TYPE</div>
-      <div class="code-display"><b>${code}</b><span>${t.emoji} ${t.nick}</span></div>
-      <p class="type-line">${t.line}</p>
-      <div class="chips">${t.kws.map((k) => `<span class="chip">${k}</span>`).join("")}</div>
+      <div class="result-label">${ui("quiz.yourType")}</div>
+      <div class="code-display"><b>${code}</b><span>${ty.emoji} ${ty.nick}</span></div>
+      <p class="type-line">${ty.line}</p>
+      <div class="chips">${ty.kws.map((k) => `<span class="chip">${k}</span>`).join("")}</div>
 
       ${
         ratios
           ? `<div class="card">
-              <h3><span class="ico">📊</span>나의 축 비율</h3>
+              <h3><span class="ico">📊</span>${t("나의 축 비율")}</h3>
               <div class="axis-ratio">
                 ${ratios
                   .map(
@@ -192,46 +208,46 @@
       }
 
       <div class="card">
-        <h3><span class="ico">💗</span>연애 스타일 · ${t.love.t}</h3>
-        <p>${t.love.d}</p>
+        <h3><span class="ico">💗</span>${t("연애 스타일")} · ${ty.love.t}</h3>
+        <p>${ty.love.d}</p>
         <ul class="list" style="margin-top:12px">
-          ${t.love.p.map((x) => `<li><span class="n">·</span><div>${x}</div></li>`).join("")}
+          ${ty.love.p.map((x) => `<li><span class="n">·</span><div>${x}</div></li>`).join("")}
         </ul>
       </div>
 
       <div class="card">
-        <h3><span class="ico">💸</span>소비 성향 · ${t.money.t}</h3>
-        <p>${t.money.d}</p>
+        <h3><span class="ico">💸</span>${t("소비 성향")} · ${ty.money.t}</h3>
+        <p>${ty.money.d}</p>
         <ul class="list" style="margin-top:12px">
-          ${t.money.p.map((x) => `<li><span class="n">·</span><div>${x}</div></li>`).join("")}
+          ${ty.money.p.map((x) => `<li><span class="n">·</span><div>${x}</div></li>`).join("")}
         </ul>
       </div>
 
       <div class="card">
-        <h3><span class="ico">💞</span>환상의 찰떡궁합</h3>
+        <h3><span class="ico">💞</span>${t("환상의 찰떡궁합")}</h3>
         <div class="pair">
-          ${t.best.map((c) => `<div><b>${c}</b><span>${TYPES[c].nick}</span></div>`).join("")}
+          ${ty.best.map((c) => `<div><b>${c}</b><span>${TYPES[c].nick}</span></div>`).join("")}
         </div>
-        <p style="margin-top:12px">${t.bestWhy}</p>
+        <p style="margin-top:12px">${ty.bestWhy}</p>
       </div>
 
       <div class="card">
-        <h3><span class="ico">⚠️</span>조심할 궁합</h3>
+        <h3><span class="ico">⚠️</span>${t("조심할 궁합")}</h3>
         <div class="pair">
-          ${t.worst.map((c) => `<div style="border-color:rgba(210,120,120,.25)"><b style="color:#b45a5a">${c}</b><span>${TYPES[c].nick}</span></div>`).join("")}
+          ${ty.worst.map((c) => `<div style="border-color:rgba(210,120,120,.25)"><b style="color:#b45a5a">${c}</b><span>${TYPES[c].nick}</span></div>`).join("")}
         </div>
-        <p style="margin-top:12px">${t.worstWhy}</p>
+        <p style="margin-top:12px">${ty.worstWhy}</p>
       </div>
 
       <div class="share">
-        <p>내 유형을 친구에게 알려주세요</p>
+        <p>${t("내 유형을 친구에게 알려주세요")}</p>
         <div class="btn-row">
-          <button class="btn btn-primary" id="share-btn" type="button">결과 공유하기</button>
-          <button class="btn btn-soft" id="copy-btn" type="button">링크 복사</button>
+          <button class="btn btn-primary" id="share-btn" type="button">${t("결과 공유하기")}</button>
+          <button class="btn btn-soft" id="copy-btn" type="button">${t("링크 복사")}</button>
         </div>
         <div class="btn-row" style="margin-top:8px">
-          <button class="btn btn-ghost" id="again-btn" type="button">다시 테스트하기</button>
-          <button class="btn btn-ghost" id="types-btn" type="button">16유형 전체 보기</button>
+          <button class="btn btn-ghost" id="again-btn" type="button">${t("다시 테스트하기")}</button>
+          <button class="btn btn-ghost" id="types-btn" type="button">${t("16유형 전체 보기")}</button>
         </div>
       </div>
 
@@ -267,7 +283,7 @@
         closeSheet();
         renderResult();
         show("result");
-        history.replaceState(null, "", "?type=" + state.type);
+        history.replaceState(null, "", "?type=" + state.type + (window.I18N && window.I18N.lang() !== "ko" ? "&lang=" + window.I18N.lang() : ""));
       })
     );
   }
@@ -287,7 +303,7 @@
     state.locked = false;
     state.type = null;
     state.ratios = null;
-    history.replaceState(null, "", location.pathname);
+    history.replaceState(null, "", location.pathname + (window.I18N && window.I18N.lang() !== "ko" ? "?lang=" + window.I18N.lang() : ""));
     show("quiz");
     renderQuiz();
   }
@@ -316,8 +332,31 @@
     $("#sheet-bg").addEventListener("click", closeSheet);
     $("#sheet-close").addEventListener("click", closeSheet);
     if (!restore()) show("intro");
+
+    // 언어 변경 → 지금 화면을 그 언어로 다시 그린다
+    if (window.I18N) {
+      window.I18N.onChange(() => {
+        closeSheet();
+        const onResult = state.type && !$("#screen-result").classList.contains("hidden");
+        const onQuiz = !$("#screen-quiz").classList.contains("hidden");
+        if (onResult) {
+          renderResult();
+        } else if (onQuiz) {
+          renderQuiz();
+        } else {
+          renderHero();
+          renderStrip();
+          renderSheet();
+        }
+      });
+    }
   }
-  document.addEventListener("DOMContentLoaded", boot);
+
+  function whenReady(fn) {
+    if (window.I18N && window.I18N.ready) window.I18N.ready.then(fn);
+    else fn();
+  }
+  document.addEventListener("DOMContentLoaded", () => whenReady(boot));
 
   /* 운영자 검수 · 심화 리포트 연동용 공개 핸들 */
   window.MBTILab = {

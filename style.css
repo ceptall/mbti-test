@@ -956,3 +956,29 @@ html.ceptall-embed body {
   min-height: 0 !important;
   height: auto !important;
 }
+
+/* ---------- language switch (5개 언어) ---------- */
+.brand { gap: 10px; }
+.brand-sub { margin-right: auto; }
+.lang-host { display: flex; align-items: center; }
+.lang-switch {
+  display: inline-flex; align-items: center; gap: 1px;
+  padding: 3px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(36, 31, 43, 0.10);
+  box-shadow: 0 8px 18px -14px rgba(70, 60, 140, 0.55);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+}
+.lang-switch button {
+  appearance: none; -webkit-appearance: none;
+  border: 0; background: transparent; color: #6b6478;
+  font: inherit; font-size: 10.5px; font-weight: 700; letter-spacing: 0.02em;
+  padding: 5px 6px; border-radius: 999px; cursor: pointer; line-height: 1;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+.lang-switch button:hover { color: var(--ink); }
+.lang-switch button.is-on { background: var(--ink); color: #fff; }
+@media (max-width: 380px) {
+  .brand-sub { display: none; }
+  .lang-switch button { padding: 5px 5px; font-size: 10px; }
+}
