@@ -429,7 +429,9 @@
     AXES.forEach(function (ax, i) {
       const win = code[i];
       const pct = 64 + ((code.charCodeAt(i) * 7 + i * 13) % 19);
-      out.push({ ax: { a: ax.a, b: ax.b, an: ax.an, bn: ax.bn }, win: win, pct: pct, demo: true });
+      const a = win === ax.a ? pct : 100 - pct;
+      const b = 100 - a;
+      out.push({ ax: { a: ax.a, b: ax.b, an: ax.an, bn: ax.bn }, a: a, b: b, win: win, pct: pct, demo: true });
     });
     return out;
   }
