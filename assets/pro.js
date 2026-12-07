@@ -238,10 +238,10 @@
      축 · 유형 해석 테이블
      ========================================================= */
   const AXES = [
-    { key: "EI", a: "E", b: "I", an: "외향", bn: "내향", label: "에너지 방향" },
-    { key: "SN", a: "S", b: "N", an: "감각", bn: "직관", label: "정보 수집" },
-    { key: "TF", a: "T", b: "F", an: "사고", bn: "감정", label: "판단 기준" },
-    { key: "JP", a: "J", b: "P", an: "계획", bn: "즉흥", label: "생활 양식" }
+    { key: "EI", a: "E", b: "I", an: "외향", bn: "내향", label: "에너지 방향", mid: "사람에 따라 두 방식을 오가요. 컨디션이 나쁜 날은 혼자 있는 쪽으로 기울어요." },
+    { key: "SN", a: "S", b: "N", an: "감각", bn: "직관", label: "정보 수집", mid: "사실과 가능성을 같이 봐요. 설명할 때 사례와 전망을 함께 말하면 힘이 생겨요." },
+    { key: "TF", a: "T", b: "F", an: "사고", bn: "감정", label: "판단 기준", mid: "논리와 마음을 함께 저울질해요. 어려운 결정일수록 한 번 더 물어보세요." },
+    { key: "JP", a: "J", b: "P", an: "계획", bn: "즉흥", label: "생활 양식", mid: "계획과 즉흥을 섞어 써요. 큰 일정만 정하고 작은 건 열어두면 잘 맞아요." }
   ];
 
   // 궁합 계산 문구 — 같은 축 / 다른 축이 관계에서 하는 일
@@ -510,12 +510,25 @@
       "</div>";
   }
 
+  function faceOf(code) {
+    const t = TYPES()[code];
+    if (!t || !window.Illust) return "";
+    try {
+      return window.Illust.charArt(Object.assign({ crop: true }, t.art));
+    } catch (e) {
+      return "";
+    }
+  }
+
   function compatRow(r, rank, isWarn) {
     const t = TYPES()[r.code];
     return '<div class="pc-row' + (isWarn ? " is-warn" : "") + '">' +
-      '<div class="pc-top"><span class="pc-rank">' + rank + '</span><b>' + r.code + '</b>' +
+      '<div class="pc-top"><span class="pc-rank">' + rank + '</span>' +
+      '<span class="pc-face">' + faceOf(r.code) + '</span>' +
+      '<b>' + r.code + '</b>' +
       '<span class="pc-nick">' + esc(t ? t.nick : "") + '</span><span class="pc-score">' + r.score + '</span></div>' +
       '<div class="pc-bar"><i style="width:' + r.score + '%"></i></div>' +
+      (t && t.line ? '<p class="pc-meta">“' + esc(t.line) + '”</p>' : "") +
       (isWarn
         ? '<p class="pc-bad">' + esc(r.badWhy) + '</p>' +
           '<p class="pc-fix">이렇게 하면 덜 부딪혀요 — ' + esc(r.fix) + '</p>'
@@ -607,8 +620,8 @@
       const w = WEEKDAY[d.k];
       return '<div class="pw-row"><span class="pw-day">' + w.label + '</span><span>' + esc(w[d.pick]) + '</span></div>';
     });
-    rows.push('<div class="pw-row"><span class="pw-day">금</span><span>' + esc(deep.money.rule) + '</span></div>');
-    rows.push('<div class="pw-row"><span class="pw-day">토</span><span>' + esc(deep.love.reconcile) + '</span></div>');
+    rows.push('<div class="pw-row"><span class="pw-day">금</span><span>' + esc(deep.money.trigger[0]) + ' 결제는 이번 주 한 번만</span></div>');
+    rows.push('<div class="pw-row"><span class="pw-day">토</span><span>서운함을 참지 말고 한 번은 말로 꺼내기</span></div>');
     rows.push('<div class="pw-row"><span class="pw-day">일</span><span>' + esc(deep.work.recover[0]) + '</span></div>');
 
     return secTitle("05", "나만의 주간 실행 팁", "이번 주") +
@@ -623,7 +636,8 @@
     if (!ratios) return "";
     const rows = ratios.map(function (r) {
       const L = LETTER[r.win];
-      const note = r.pct >= 80 ? L.strong : r.pct <= 62 ? L.border : L.core + "예요. 이 정도면 상황에 따라 반대쪽도 자연스럽게 쓸 수 있어요.";
+      const meta = AXES.filter((a) => a.a === r.ax.a)[0] || {};
+      const note = r.pct >= 80 ? L.strong : r.pct <= 62 ? L.border : L.core + "예요. " + (meta.mid || "");
       const other = r.win === r.ax.a ? r.ax.b : r.ax.a;
       const otherPct = 100 - r.pct;
       return '<div class="pro-axis">' +
@@ -815,7 +829,7 @@
       (notice ? '<div class="pro-notice ' + (notice.tone === "err" ? "is-err" : notice.tone === "ok" ? "is-ok" : "") + '" data-live="1">' +
         '<span>' + (notice.tone === "err" ? "⚠️" : notice.tone === "ok" ? "✅" : "ℹ️") + "</span><span>" + esc(notice.msg) + "</span></div>" : "") +
       (isPay
-        ? '<button class="pro-cta" type="button" data-pro-pay="1">' +
+        ? '<button class="pro-cta' + (noLink ? " is-off" : "") + '" type="button" data-pro-pay="1">' +
           (noLink ? "Polar 연동 준비 중" : "Polar 결제창 열기 · " + esc(CONFIG.priceText)) + "</button>" +
           (noLink
             ? '<div class="pro-notice" style="margin-top:10px"><span>🛠</span><span>Polar 결제 링크 연동 준비 중이에요. 이미 결제하셨다면 아래에 이용권 코드(License Key)를 입력해 주세요. 운영자는 <b>?preview=pro</b>로 심화 화면을 검수할 수 있습니다.</span></div>'
