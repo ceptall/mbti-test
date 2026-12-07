@@ -13,7 +13,7 @@
 
   var LANGS = ["ko", "en", "ja", "es", "zh"];
   var NATIVE = { ko: "한국어", en: "English", ja: "日本語", es: "Español", zh: "中文" };
-  var V = "20261208a"; // 사전 캐시 버스터
+  var V = "20261208b"; // 사전 캐시 버스터
   var STORE = "ceptall_lang";
   var NS = "MBTI_LANG";
   var DATA = ["TYPES", "QUESTIONS", "AXIS_INFO", "MBTI_DEEP"];
