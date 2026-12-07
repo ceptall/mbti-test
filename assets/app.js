@@ -223,6 +223,9 @@
         <p style="margin-top:12px">${t.worstWhy}</p>
       </div>
 
+      <!-- 유료 심화 리포트 (assets/pro.js) -->
+      <div id="mbti-pro"></div>
+
       <div class="share">
         <p>내 유형을 친구에게 알려주세요</p>
         <div class="btn-row">
@@ -244,6 +247,11 @@
     $("#copy-btn").addEventListener("click", () => copy(shareUrl(code)));
     $("#again-btn").addEventListener("click", start);
     $("#types-btn").addEventListener("click", openSheet);
+
+    // 유료 심화 리포트 붙이기 (assets/pro.js)
+    if (window.Pro && typeof window.Pro.attachMBTI === "function") {
+      window.Pro.attachMBTI(code, ratios);
+    }
   }
 
   /* ---------- sheet ---------- */
@@ -310,4 +318,18 @@
     if (!restore()) show("intro");
   }
   document.addEventListener("DOMContentLoaded", boot);
+
+  /* 운영자 검수 · 심화 리포트 연동용 공개 핸들 */
+  window.MBTILab = {
+    demo(code, ratios) {
+      state.type = (code && TYPES[code]) ? code : "ENFP";
+      state.ratios = ratios || null;
+      renderResult();
+      show("result");
+    },
+    start,
+    ratios() {
+      return state.ratios;
+    }
+  };
 })();
