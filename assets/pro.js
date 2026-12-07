@@ -407,13 +407,13 @@
       : "서로의 속도를 한 번씩 확인하면 오래 갈 수 있어요.";
     const fix = diffAxes[0] ? CONFLICT[diffAxes[0].key].fix : "서로의 속도를 한 번씩 확인하기.";
 
-    return { code: other, score: clamp(s, 34, 97), why: why, risk: risk, badWhy: badWhy, fix: fix, nick: t.nick };
+    return { code: other, score: clamp(s, 25, 97), why: why, risk: risk, badWhy: badWhy, fix: fix, nick: t.nick };
   }
 
   function compatLists(base) {
     const all = Object.keys(TYPES()).filter((c) => c !== base);
     const rows = all.map((c) => scorePair(base, c)).filter(Boolean);
-    rows.sort((x, y) => y.score - x.score);
+    rows.sort((x, y) => y.score - x.score || (x.code < y.code ? -1 : 1));
     const top = rows.slice(0, 3);
     const warn = rows.slice(-3).reverse();
     return { top: top, warn: warn, rows: rows };
