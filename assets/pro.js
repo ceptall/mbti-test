@@ -393,9 +393,11 @@
     if (sameAxes[0]) picks.push({ ax: sameAxes[0], same: true });
     if (diffAxes[0]) picks.push({ ax: diffAxes[0], same: false });
 
+    const loveT = (t.love && t.love.t) || "";
     const why = picks
       .map((p) => (p.same ? PAIR[p.ax.key].same : PAIR[p.ax.key].diff))
-      .join(" ") + " 잘 맞아요.";
+      .join(" ") + " 잘 맞아요." +
+      (loveT ? " " + other + "는 " + loveT + (hasBatchim(loveT) ? "이에요." : "예요.") : "");
     const risk = picks.length > 1
       ? (picks[1].same ? PAIR[picks[1].ax.key].sameRisk : PAIR[picks[1].ax.key].diffRisk)
       : "서로의 속도를 한 번씩 확인하면 오래 갈 수 있어요.";
@@ -551,10 +553,10 @@
     return secTitle("02", "연애 · 결혼 심층", "패턴과 궁합") +
       '<div class="pro-card"><h4><span class="ico">💗</span>내 연애의 반복 패턴</h4>' +
       '<p>' + esc(deep.love.pattern) + '</p>' +
-      '<div class="pro-tip"><span class="ti">👀</span><span><b>상대가 서운해하는 지점</b><br>' + esc(deep.love.blind) + '</span></div>' +
+      '<div class="pro-tip"><span class="ti">🔍</span><span><b>상대가 서운해하는 지점</b><br>' + esc(deep.love.blind) + '</span></div>' +
       "</div>" +
 
-      '<div class="pro-card"><h4><span class="ico">🫶</span>잘 맞는 유형 TOP 3</h4>' +
+      '<div class="pro-card"><h4><span class="ico">💞</span>잘 맞는 유형 TOP 3</h4>' +
       '<p class="pro-lead">응답 비율과 유형 조합으로 계산한 순서예요. 궁합 지수가 높을수록 부딪힘이 적고, 낮을수록 배울 게 많아요.</p>' +
       '<div class="pro-compat">' + lists.top.map((r, i) => compatRow(r, i + 1, false)).join("") + "</div>" +
       "</div>" +
@@ -581,7 +583,7 @@
         '<li><span class="tri-no">' + (i + 1) + '</span><span>' + esc(x) + '</span></li>').join("") + "</ul>" +
       '<p style="margin-top:12px">' + esc(deep.money.style) + '</p></div>' +
 
-      '<div class="pro-card"><h4><span class="ico">🕳</span>돈이 새는 지점</h4>' +
+      '<div class="pro-card"><h4><span class="ico">🧾</span>돈이 새는 지점</h4>' +
       '<p>' + esc(deep.money.leak) + '</p>' +
       '<div class="pro-tip" style="margin-top:11px"><span class="ti">📌</span><span><b>이번 달 규칙</b><br>' + esc(deep.money.rule) + '</span></div></div>' +
 
