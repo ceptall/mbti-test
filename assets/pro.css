@@ -321,6 +321,19 @@
 .pc-row p.pc-risk::before {
   content: "· ";
 }
+.pc-row p.pc-bad {
+  font-size: 12px;
+  line-height: 1.66;
+}
+.pc-row p.pc-fix {
+  margin-top: 6px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  background: rgba(53, 181, 164, 0.09);
+  font-size: 11px;
+  line-height: 1.6;
+  color: #23786d;
+}
 
 /* ---------- 팁 박스 ---------- */
 .pro-tip {

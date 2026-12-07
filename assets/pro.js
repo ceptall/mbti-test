@@ -369,27 +369,27 @@
      ========================================================= */
   function scorePair(base, other) {
     const t = TYPES()[other];
+    const tb = TYPES()[base];
     if (!t) return null;
     const at = (code, i) => code.charAt(i);
-    let s = 0;
-    const picks = [];
-    AXES.forEach(function (ax, i) {
-      const same = at(base, i) === at(other, i);
-      if (ax.key === "SN") s += same ? 2 : 0.6;
-      else if (ax.key === "JP") s += same ? 1.6 : 0.5;
-      else if (ax.key === "EI") s += same ? 0.7 : 1.0;
-      else s += same ? 0.7 : 1.0;
-    });
-    // 무료 결과의 손수 고른 궁합을 존중해서 가산·감산
-    if (((t && t.best) || []).indexOf(base) >= 0) s += 1.1;
-    if (((t && t.worst) || []).indexOf(base) >= 0) s -= 1.2;
+    const same = (i) => at(base, i) === at(other, i);
+
+    let s = 40;
+    s += same(1) ? 20 : -12; // S/N
+    s += same(3) ? 12 : -6; // J/P
+    s += same(0) ? 3 : 7; // E/I
+    s += same(2) ? 3 : 7; // T/F
+    // 무료 결과에서 손수 고른 궁합·주의 궁합을 존중해서 가산·감산
+    if (((t.best) || []).indexOf(base) >= 0) s += 8;
+    if (((tb && tb.best) || []).indexOf(other) >= 0) s += 6;
+    if (((t.worst) || []).indexOf(base) >= 0) s -= 14;
+    if (((tb && tb.worst) || []).indexOf(other) >= 0) s -= 10;
 
     // 이유에 쓸 축 2개 고르기 (같은 점과 다른 것을 하나씩)
-    const sameAxes = AXES.filter((a, i) => at(base, i) === at(other, i));
-    const diffAxes = AXES.filter((a, i) => at(base, i) !== at(other, i));
     const order = { SN: 0, TF: 1, JP: 2, EI: 3 };
-    sameAxes.sort((x, y) => order[x.key] - order[y.key]);
-    diffAxes.sort((x, y) => order[x.key] - order[y.key]);
+    const sameAxes = AXES.filter((a, i) => same(i)).sort((x, y) => order[x.key] - order[y.key]);
+    const diffAxes = AXES.filter((a, i) => !same(i)).sort((x, y) => order[x.key] - order[y.key]);
+    const picks = [];
     if (sameAxes[0]) picks.push({ ax: sameAxes[0], same: true });
     if (diffAxes[0]) picks.push({ ax: diffAxes[0], same: false });
 
@@ -400,7 +400,14 @@
       ? (picks[1].same ? PAIR[picks[1].ax.key].sameRisk : PAIR[picks[1].ax.key].diffRisk)
       : "서로의 속도를 한 번씩 확인하면 오래 갈 수 있어요.";
 
-    return { code: other, score: clamp(Math.round((s / 6.9) * 100), 48, 98), why: why, risk: risk, nick: t.nick };
+    // 주의 궁합용 문장 — 가장 크게 갈리는 축의 위험과 화해법
+    const primary = diffAxes[0] || sameAxes[0];
+    const badWhy = primary
+      ? (diffAxes[0] ? PAIR[primary.key].diffRisk : PAIR[primary.key].sameRisk)
+      : "서로의 속도를 한 번씩 확인하면 오래 갈 수 있어요.";
+    const fix = diffAxes[0] ? CONFLICT[diffAxes[0].key].fix : "서로의 속도를 한 번씩 확인하기.";
+
+    return { code: other, score: clamp(s, 34, 97), why: why, risk: risk, badWhy: badWhy, fix: fix, nick: t.nick };
   }
 
   function compatLists(base) {
@@ -509,8 +516,11 @@
       '<div class="pc-top"><span class="pc-rank">' + rank + '</span><b>' + r.code + '</b>' +
       '<span class="pc-nick">' + esc(t ? t.nick : "") + '</span><span class="pc-score">' + r.score + '</span></div>' +
       '<div class="pc-bar"><i style="width:' + r.score + '%"></i></div>' +
-      '<p>' + esc(r.why) + '</p>' +
-      '<p class="pc-risk">' + esc(isWarn ? r.risk : r.risk) + '</p>' +
+      (isWarn
+        ? '<p class="pc-bad">' + esc(r.badWhy) + '</p>' +
+          '<p class="pc-fix">이렇게 하면 덜 부딪혀요 — ' + esc(r.fix) + '</p>'
+        : '<p>' + esc(r.why) + '</p>' +
+          '<p class="pc-risk">' + esc(r.risk) + '</p>') +
       "</div>";
   }
 
