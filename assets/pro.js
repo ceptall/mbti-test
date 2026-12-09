@@ -916,9 +916,15 @@
   }
 
   /* ---------- 버튼 렌더 + 결제 처리 ---------- */
+  const ppInst = {};
   function mountPayPal(scope) {
     const host = document.getElementById("pp-host-" + scope);
     if (!host) return;
+    // 언어 전환 등으로 잠금 카드를 다시 그릴 때 이전 PayPal 인스턴스를 먼저 정리한다
+    if (ppInst[scope]) {
+      try { ppInst[scope].close(); } catch (e) {}
+      delete ppInst[scope];
+    }
     host.innerHTML = '<div class="pp-loading">' + esc(pt("loading")) + "</div>";
 
     loadPayPal().then(function (paypal) {
@@ -996,9 +1002,15 @@
           return;
         }
       }
+      ppInst[scope] = btn;
       const p = btn.render(live);
-      if (p && typeof p.catch === "function") {
-        p.catch(function () { payNote(scope, "err", pt("sdkFail")); });
+      if (p && typeof p.then === "function") {
+        p.then(function () {
+          payNote(scope, "", "");
+        }, function () {
+          // 버튼이 실제로 그려졌으면 안내문을 띄우지 않는다
+          if (!live.querySelector("iframe")) payNote(scope, "err", pt("sdkFail"));
+        });
       }
     }).catch(function () {
       const live = document.getElementById("pp-host-" + scope);
