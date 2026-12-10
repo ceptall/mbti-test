@@ -31,7 +31,7 @@ window.PAYPAL_CONFIG = {
   sdkUrl: "https://www.paypal.com/sdk/js?client-id=BAAeTO2wh0AOvZnensGcDulQF-lwOSKzJBvh9-LALhnGeVCalm7EO4eif_Hh4KZat4m03_AT6GLWE3zRik&currency=USD&intent=capture",
   // 기간제 이용권 — 결제 완료 시점부터 accessDays일
   accessDays: 30,
-  priceNote: "30일 이용권 · MBTI·이상형 심화 리포트",
+  priceNote: "30일 올패스 · MBTI·이상형 도감·타로&사주 3개 앱",
   productName: "MBTI 심화 리포트",
   itemDesc: "ceptall MBTI Deep Insight Report",
   // 이용권 기록을 보관하는 브라우저 저장소 키 (타로·사주·이상형과 공유)

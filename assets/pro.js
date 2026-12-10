@@ -26,7 +26,7 @@
       priceText: "$2.99",
       // 기간제 이용권 — 결제 완료 시점부터 accessDays일
       accessDays: 30,
-      priceNote: "30일 이용권 · MBTI·이상형 심화 리포트",
+      priceNote: "30일 올패스 · MBTI·이상형 도감·타로&사주 3개 앱",
       productName: "MBTI 심화 리포트",
       // PayPal 결제창에 표시되는 상품 설명
       itemDesc: "ceptall MBTI Deep Insight Report",
@@ -606,26 +606,38 @@
     return s.length > n ? s.slice(0, n).replace(/\s+$/, "") + "…" : s;
   }
 
+  /* 블러 샘플 — 실제 리포트에서 뽑은 3줄 티저 */
   function teaserHTML(code) {
     const deep = DEEP()[code];
-    const t = TYPES()[code];
     if (!deep) return "";
-    const top = compatLists(code).top.map((r) => r.code + " " + r.score).join(" · ");
     const rows = [
-      ["💗", tr("연애의 반복 패턴"), truncate(deep.love.pattern, 64)],
-      ["🫶", tr("잘 맞는 유형 TOP 3"), top],
-      ["⚠️", tr("주의할 유형과 갈등 패턴"), truncate(deep.love.conflict, 56)],
-      ["🎯", tr("충동소비 트리거"), koMode() ? deep.money.trigger[0] + tr(" 외 2개") : trf("{t} + 2 more", { t: deep.money.trigger[0] })],
-      ["🏦", tr("저축 · 투자 스타일"), truncate(deep.money.save, 52)],
-      ["🧭", tr("강점 포지션"), truncate(deep.work.position, 46)],
-      ["🔋", tr("번아웃 신호"), truncate(deep.work.burnout[0], 44)],
-      ["📅", tr("주간 실행 팁"), truncate(deep.weekly[0], 44)]
+      ["💗", tr("연애의 반복 패턴"), truncate(deep.love.pattern, 58)],
+      ["🏦", tr("저축 · 투자 스타일"), truncate(deep.money.save, 50)],
+      ["🧭", tr("강점 포지션"), truncate(deep.work.position, 42)]
     ];
     return '<div class="pro-blur">' +
       '<div class="pro-blur-in">' +
       rows.map((r) => '<div class="pb-row"><span>' + r[0] + '</span><div><b>' + r[1] + '</b><p>' + esc(r[2]) + '</p></div></div>').join("") +
       "</div>" +
-      '<span class="pro-blur-tag">🔒 ' + (koMode() ? esc(t.nick) + " 심화 리포트는 이렇게 이어져요" : trf("{nick} · the full report continues like this", { nick: esc(t.nick) })) + "</span></div>";
+      '<span class="pro-blur-tag">🔒 ' + esc(pt("sampleTag")) + "</span></div>";
+  }
+
+  /* 30일 올패스 · 3개 앱 공통 배지 (이 앱은 is-cur 로 강조) */
+  function passStripHTML() {
+    const apps = [
+      ["🧠", "appMbti", "mbti"],
+      ["💘", "appIdeal", "ideal"],
+      ["🔮", "appTarot", "tarot"]
+    ];
+    return '<div class="pass-strip">' +
+      '<span class="pass-pill">✦ ' + esc(pt("passBadge", { n: CONFIG.accessDays })) + "</span>" +
+      '<span class="pass-sub">' + esc(pt("passSub", { n: CONFIG.accessDays })) + "</span>" +
+      "</div>" +
+      '<div class="pass-apps">' +
+      apps.map(function (a) {
+        return '<span class="pass-app' + (a[2] === "mbti" ? " is-cur" : "") + '"><i>' + a[0] + "</i>" + esc(pt(a[1])) + "<b>✓</b></span>";
+      }).join("") +
+      "</div>";
   }
 
   /* ---------- 잠금 카드 · PayPal 결제 영역 ---------- */
@@ -640,24 +652,23 @@
   }
 
   function lockHTML() {
-    const feats = [
-      tr("<b>연애·결혼 심층</b> — 잘 맞는/주의할 유형 TOP 3, 갈등 패턴과 화해 문장"),
-      tr("<b>소비·재테크</b> — 충동소비 트리거, 새는 지점, 나에게 맞는 저축·투자"),
-      tr("<b>커리어·협업</b> — 강점 포지션, 부딪히는 지점, 번아웃 신호와 회복법"),
-      tr("<b>주간 실행 팁</b> — 요일별로 하나씩, 이번 주에 바로 해볼 것")
-    ];
+    const feats = [pt("feat1"), pt("feat2"), pt("feat3"), pt("feat4")];
     return '<div class="pro-lock">' +
-      '<div class="lock-ico">🔒</div>' +
-      "<h3>" + tr("MBTI 심화 리포트 전체 열기") + " — " + esc(CONFIG.priceText) + "</h3>" +
+      passStripHTML() +
+      "<h3>" + esc(pt("lockHead")) + "</h3>" +
       (state.expired
         ? '<div class="pro-notice is-err" style="margin-bottom:12px"><span>⏳</span><span>' + esc(pt("expired", { n: CONFIG.accessDays })) + "</span></div>"
         : "") +
+      '<p class="pass-line">' + pt("passLine", { n: CONFIG.accessDays }) + "</p>" +
       '<p class="lock-desc">' + tr("지금 본 무료 결과는 유형과 기본 성향까지예요. 심화 리포트는 <b>내 응답 비율(E/I·S/N·T/F·J/P)</b>까지 반영해서 연애·돈·일을 따로 더 깊게 봐요.") + "</p>" +
+      teaserHTML(state.type) +
+      '<p class="feats-head">' + esc(pt("featsHead")) + "</p>" +
       '<ul class="pro-feats">' + feats.map((f) => '<li><span class="tick">✦</span><span>' + f + "</span></li>").join("") + "</ul>" +
-      '<div class="pro-price-row"><span class="pro-price">' + esc(CONFIG.priceText) + "<small>" + esc(tr(CONFIG.priceNote)) + "</small></span></div>" +
+      '<div class="pro-price-row"><span class="pro-price">' + esc(CONFIG.priceText) + "<small>" + esc(pt("priceSmall", { n: CONFIG.accessDays })) + "</small></span>" +
+      '<span class="value-note">' + esc(pt("valueNote")) + "</span></div>" +
       payBoxHTML("main") +
       '<p class="pro-lockfoot">' + esc(pt("lockFoot", { n: CONFIG.accessDays })) + "</p>" +
-      "</div>" + teaserHTML(state.type);
+      "</div>";
   }
 
   function openBarHTML() {
@@ -742,8 +753,8 @@
   /* 결제 UI 문구 — 언어별 */
   const PAY_TX = {
     ko: {
-      payTitle: "PayPal로 결제하고 바로 열기",
-      paySub: "{n}일 이용권 · 결제가 끝나면 이 브라우저에서 바로 열려요",
+      payTitle: "PayPal로 결제하고 3개 앱 바로 열기",
+      paySub: "{n}일 올패스 · 결제가 끝나면 이 브라우저에서 세 앱 심화가 모두 열려요",
       loading: "PayPal 결제 버튼을 불러오는 중…",
       sdkFail: "PayPal 결제 버튼을 불러오지 못했어요. 네트워크를 확인한 뒤 새로고침해 주세요.",
       noRender: "이 브라우저에서는 PayPal 결제 버튼을 표시할 수 없어요. 다른 브라우저에서 열어 주세요.",
@@ -754,17 +765,32 @@
       cancel: "결제를 취소했어요. 필요할 때 다시 눌러 주세요.",
       error: "결제 중 문제가 생겼어요. 잠시 후 다시 시도해 주세요.",
       secure: "결제는 PayPal에서 안전하게 처리되고, 카드 정보는 이 사이트에 저장되지 않아요.",
-      lockFoot: "PayPal 계정이나 카드로 결제하면 {n}일 동안 이 브라우저에서 심화 리포트가 열려요. 주문 ID는 화면과 이 브라우저에 남아 결제 확인에 쓸 수 있어요.",
+      lockFoot: "PayPal 계정이나 카드로 1회 결제하면 {n}일 동안 이 브라우저에서 MBTI·이상형 도감·타로&사주 심화 리포트가 모두 열려요. 주문 ID는 화면과 이 브라우저에 남아 결제 확인에 쓸 수 있어요.",
       expired: "이용 기간({n}일)이 끝나 잠금 상태로 돌아갔어요. 다시 결제하면 바로 열려요.",
       openBar: "심화 리포트 열림 · PayPal 결제",
       orderIdLabel: "주문 ID",
       untilLabel: "{d}까지",
       copy: "주문 ID 복사",
-      copied: "주문 ID를 복사했어요"
+      copied: "주문 ID를 복사했어요",
+      passBadge: "ceptall 30일 올패스",
+      passSub: "{n}일 · 3개 앱",
+      passLine: "한 번 결제로 <b>MBTI · 이상형 도감 · 타로&사주</b> 심화 리포트가 {n}일 동안 <b>모두</b> 열려요.",
+      lockHead: "심화 리포트 전체 열기 — 30일 올패스",
+      appMbti: "MBTI 심화",
+      appIdeal: "이상형 도감 심화",
+      appTarot: "타로 & 사주 심화",
+      sampleTag: "실제 리포트 샘플 · 결제하면 선명하게 열려요",
+      featsHead: "결제 즉시 열리는 것",
+      feat1: "<b>연애·결혼 심층</b> — 잘 맞는/주의할 유형 TOP 3, 갈등 패턴과 화해 문장",
+      feat2: "<b>소비·재테크</b> — 충동소비 트리거, 새는 지점, 나에게 맞는 저축·투자",
+      feat3: "<b>커리어·협업</b> — 강점 포지션, 부딪히는 지점, 번아웃 신호와 회복법",
+      feat4: "<b>내 축 비율(E/I·S/N·T/F·J/P)</b> — 같은 유형과 나를 가르는 응답 비율 해석",
+      priceSmall: "{n}일 · 3개 앱 모두",
+      valueNote: "커피 한 잔보다 저렴한 30일"
     },
     en: {
-      payTitle: "Pay with PayPal to unlock",
-      paySub: "{n}-day pass · opens in this browser as soon as the payment completes",
+      payTitle: "Pay with PayPal and open all 3 apps",
+      paySub: "{n}-day all-pass · once payment completes, all three deep reports open in this browser",
       loading: "Loading PayPal checkout…",
       sdkFail: "Couldn't load the PayPal checkout button. Check your connection and refresh the page.",
       noRender: "PayPal checkout can't be shown in this browser. Please open this page in another browser.",
@@ -775,17 +801,32 @@
       cancel: "Payment cancelled. You can try again whenever you like.",
       error: "Something went wrong during checkout. Please try again in a moment.",
       secure: "Payment is processed securely by PayPal. Card details are never stored on this site.",
-      lockFoot: "Pay with PayPal or a card and the deep report opens in this browser for {n} days. Your order ID stays on screen and in this browser so you can check the payment.",
+      lockFoot: "One payment with PayPal or a card opens the MBTI, Ideal Type and Tarot & Saju deep reports in this browser for {n} days. Your order ID stays on screen and in this browser so you can check the payment.",
       expired: "Your {n}-day pass has ended and the report is locked again. Pay again to reopen it.",
       openBar: "Deep report open · paid with PayPal",
       orderIdLabel: "Order ID",
       untilLabel: "until {d}",
       copy: "Copy order ID",
-      copied: "Order ID copied"
+      copied: "Order ID copied",
+      passBadge: "ceptall 30-day all-pass",
+      passSub: "{n} days · 3 apps",
+      passLine: "One payment opens <b>all three</b> deep reports — <b>MBTI, Ideal Type and Tarot & Saju</b> — for {n} days.",
+      lockHead: "Unlock the full deep reports — 30-day all-pass",
+      appMbti: "MBTI deep",
+      appIdeal: "Ideal Type deep",
+      appTarot: "Tarot & Saju deep",
+      sampleTag: "Sample lines from the real report · sharp once unlocked",
+      featsHead: "Opens the moment you pay",
+      feat1: "<b>Love & marriage</b> — top 3 best and trickiest matches, conflict patterns, repair lines",
+      feat2: "<b>Money habits</b> — impulse-spending triggers, where it leaks, saving and investing that fits you",
+      feat3: "<b>Career & teamwork</b> — your strong position, friction points, burnout signals and recovery",
+      feat4: "<b>Your axis ratios (E/I · S/N · T/F · J/P)</b> — what separates you from others of the same type",
+      priceSmall: "{n} days · all 3 apps",
+      valueNote: "Less than one coffee for 30 days"
     },
     ja: {
-      payTitle: "PayPalで支払ってすぐ開く",
-      paySub: "{n}日間パス · 決済が完了すると、このブラウザですぐに開きます",
+      payTitle: "PayPalで支払って3アプリをすぐ開く",
+      paySub: "{n}日オールパス · 決済が完了すると、このブラウザで3アプリの深掘りがすべて開きます",
       loading: "PayPal決済ボタンを読み込んでいます…",
       sdkFail: "PayPal決済ボタンを読み込めませんでした。通信状況を確認して再読み込みしてください。",
       noRender: "このブラウザではPayPal決済ボタンを表示できません。別のブラウザで開いてください。",
@@ -796,17 +837,32 @@
       cancel: "決済をキャンセルしました。必要なときにまた押してください。",
       error: "決済中に問題が発生しました。しばらくしてからもう一度お試しください。",
       secure: "決済はPayPalで安全に処理され、カード情報がこのサイトに保存されることはありません。",
-      lockFoot: "PayPalアカウントまたはカードで支払うと、{n}日間このブラウザで深掘りレポートが開きます。注文IDは画面とこのブラウザに残るので、決済確認に使えます。",
+      lockFoot: "PayPalアカウントまたはカードで1回支払うと、{n}日間このブラウザでMBTI・理想のタイプ・タロット＆四柱の深掘りレポートがすべて開きます。注文IDは画面とこのブラウザに残るので、決済確認に使えます。",
       expired: "利用期間（{n}日）が終わり、再びロックされました。もう一度支払うとすぐに開きます。",
       openBar: "深掘りレポート表示中 · PayPal決済",
       orderIdLabel: "注文ID",
       untilLabel: "{d}まで",
       copy: "注文IDをコピー",
-      copied: "注文IDをコピーしました"
+      copied: "注文IDをコピーしました",
+      passBadge: "ceptall 30日オールパス",
+      passSub: "{n}日 · 3アプリ",
+      passLine: "1回の決済で<b>MBTI・理想のタイプ・タロット＆四柱</b>の深掘りレポートが{n}日間<b>すべて</b>開きます。",
+      lockHead: "深掘りレポートをすべて開く — 30日オールパス",
+      appMbti: "MBTI深掘り",
+      appIdeal: "理想のタイプ深掘り",
+      appTarot: "タロット＆四柱深掘り",
+      sampleTag: "実際のレポートのサンプル · 決済すると鮮明に開きます",
+      featsHead: "決済するとすぐに開く内容",
+      feat1: "<b>恋愛・結婚の深掘り</b> — 相性の良い/注意すべきタイプTOP3、衝突パターンと仲直りの一言",
+      feat2: "<b>お金の使い方</b> — 衝動買いの引き金、漏れやすい所、あなたに合う貯蓄・投資",
+      feat3: "<b>キャリア・協働</b> — 強みのポジション、ぶつかる点、バーンアウトのサインと回復法",
+      feat4: "<b>軸の比率（E/I・S/N・T/F・J/P）</b> — 同じタイプとの違いを分ける回答比率の解釈",
+      priceSmall: "{n}日 · 3アプリすべて",
+      valueNote: "コーヒー1杯より安い30日間"
     },
     es: {
-      payTitle: "Paga con PayPal y ábrelo al instante",
-      paySub: "Pase de {n} días · se abre en este navegador en cuanto se completa el pago",
+      payTitle: "Paga con PayPal y abre las 3 apps",
+      paySub: "Pase total de {n} días · al completar el pago se abren los tres informes en este navegador",
       loading: "Cargando el botón de pago de PayPal…",
       sdkFail: "No se pudo cargar el botón de pago de PayPal. Revisa tu conexión y vuelve a cargar la página.",
       noRender: "PayPal no se puede mostrar en este navegador. Abre esta página en otro navegador.",
@@ -817,17 +873,32 @@
       cancel: "Pago cancelado. Puedes intentarlo de nuevo cuando quieras.",
       error: "Hubo un problema durante el pago. Inténtalo de nuevo en un momento.",
       secure: "PayPal procesa el pago de forma segura. Los datos de tu tarjeta no se guardan en este sitio.",
-      lockFoot: "Paga con PayPal o tarjeta y el informe profundo se abre en este navegador durante {n} días. El ID de pedido queda en pantalla y en este navegador para que puedas comprobar el pago.",
+      lockFoot: "Con un solo pago por PayPal o tarjeta se abren en este navegador los informes de MBTI, Tipo ideal y Tarot y Saju durante {n} días. El ID de pedido queda en pantalla y en este navegador para que puedas comprobar el pago.",
       expired: "Tu pase de {n} días ha terminado y el informe está bloqueado otra vez. Paga de nuevo para reabrirlo.",
       openBar: "Informe profundo abierto · pagado con PayPal",
       orderIdLabel: "ID de pedido",
       untilLabel: "hasta {d}",
       copy: "Copiar ID de pedido",
-      copied: "ID de pedido copiado"
+      copied: "ID de pedido copiado",
+      passBadge: "Pase total de 30 días · ceptall",
+      passSub: "{n} días · 3 apps",
+      passLine: "Un solo pago abre <b>los tres</b> informes profundos — <b>MBTI, Tipo ideal y Tarot y Saju</b> — durante {n} días.",
+      lockHead: "Abre todos los informes profundos — pase de 30 días",
+      appMbti: "MBTI profundo",
+      appIdeal: "Tipo ideal profundo",
+      appTarot: "Tarot y Saju profundo",
+      sampleTag: "Muestra del informe real · se ve nítido al desbloquear",
+      featsHead: "Se abre en cuanto pagas",
+      feat1: "<b>Amor y matrimonio</b> — las 3 mejores y las 3 más difíciles parejas, patrones de conflicto y frases para reconciliar",
+      feat2: "<b>Dinero</b> — qué dispara tus compras impulsivas, dónde se te escapa y qué ahorro e inversión te encajan",
+      feat3: "<b>Carrera y equipo</b> — tu posición fuerte, los puntos de choque, señales de desgaste y cómo recuperarte",
+      feat4: "<b>Tus proporciones de eje (E/I · S/N · T/F · J/P)</b> — qué te separa de otros de tu mismo tipo",
+      priceSmall: "{n} días · las 3 apps",
+      valueNote: "Menos que un café por 30 días"
     },
     zh: {
-      payTitle: "用 PayPal 付款，立即解锁",
-      paySub: "{n} 天访问权 · 付款完成后即可在此浏览器中打开",
+      payTitle: "用 PayPal 付款，立即打开 3 个应用",
+      paySub: "{n} 天全场通票 · 付款完成后，三个应用的深度报告将在本浏览器中全部打开",
       loading: "正在加载 PayPal 付款按钮…",
       sdkFail: "无法加载 PayPal 付款按钮。请检查网络后刷新页面。",
       noRender: "此浏览器无法显示 PayPal 付款按钮。请换一个浏览器打开。",
@@ -838,13 +909,28 @@
       cancel: "已取消付款。需要时随时可以再试。",
       error: "付款过程中出现问题。请稍后再试。",
       secure: "付款由 PayPal 安全处理，银行卡信息不会保存在本站。",
-      lockFoot: "用 PayPal 账户或银行卡付款后，深度报告将在此浏览器中开放 {n} 天。订单号会显示在页面上并保存在此浏览器中，便于核对付款。",
+      lockFoot: "用 PayPal 账户或银行卡付款一次，{n} 天内 MBTI、理想型图鉴、塔罗·四柱的深度报告将在此浏览器中全部开放。订单号会显示在页面上并保存在此浏览器中，便于核对付款。",
       expired: "{n} 天访问期已结束，报告重新上锁。再次付款即可打开。",
       openBar: "深度报告已打开 · PayPal 付款",
       orderIdLabel: "订单号",
       untilLabel: "至 {d}",
       copy: "复制订单号",
-      copied: "订单号已复制"
+      copied: "订单号已复制",
+      passBadge: "ceptall 30 天全场通票",
+      passSub: "{n} 天 · 3 个应用",
+      passLine: "一次付款即可在 {n} 天内<b>全部</b>打开 <b>MBTI · 理想型图鉴 · 塔罗与四柱</b> 深度报告。",
+      lockHead: "解锁全部深度报告 — 30 天全场通票",
+      appMbti: "MBTI 深读",
+      appIdeal: "理想型图鉴深读",
+      appTarot: "塔罗 · 四柱深读",
+      sampleTag: "真实报告样本 · 解锁后清晰显示",
+      featsHead: "付款后立即打开",
+      feat1: "<b>恋爱·婚姻深读</b> — 最合拍/需留意的类型 TOP 3、冲突模式与和解话术",
+      feat2: "<b>消费理财</b> — 冲动消费的触发点、漏财之处、适合你的储蓄与投资",
+      feat3: "<b>职业·协作</b> — 你的优势位置、摩擦点、倦怠信号与恢复法",
+      feat4: "<b>你的轴比例（E/I · S/N · T/F · J/P）</b> — 同类型之间差异的解读",
+      priceSmall: "{n} 天 · 3 个应用全部",
+      valueNote: "30 天不到一杯咖啡的价格"
     }
   };
 
