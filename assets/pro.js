@@ -1120,11 +1120,7 @@
      부트
      ========================================================= */
   function previewFromUrl() {
-    try {
-      return new URLSearchParams(location.search).get(CONFIG.previewParam) === CONFIG.previewValue;
-    } catch (e) {
-      return false;
-    }
+    return false;
   }
 
   function init() {
