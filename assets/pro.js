@@ -48,6 +48,21 @@
     busy: false
   };
 
+  /* ---------- ceptall 분석: 앱 전환 이벤트(부모 창 트래커로 전달) ---------- */
+  const CA_SLUG = "mbti-test";
+  function caTrack(kind, label) {
+    try {
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({
+          type: "ceptall-track",
+          target_type: kind,
+          target: CA_SLUG,
+          label: String(label || "").slice(0, 80)
+        }, "https://ceptall.co.kr");
+      }
+    } catch (e) {}
+  }
+
   /* ---------- 유틸 ---------- */
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const round = (v) => Math.round(v);
@@ -1024,6 +1039,7 @@
           style: { layout: "vertical", shape: "pill", color: "gold", label: "paypal", height: 48, tagline: false },
           createOrder: function (data, actions) {
             payNote(scope, "", "");
+            caTrack("app_pay_click", "click");
             return actions.order.create({
               intent: "CAPTURE",
               application_context: {
@@ -1062,6 +1078,7 @@
                 expiresAt: new Date(at.getTime() + Number(CONFIG.accessDays) * 86400000).toISOString()
               };
               savePurchase(rec);
+              caTrack("app_pay_click", "completed");
               rerender();
               toast(pt("opened"));
             }).catch(function () {
