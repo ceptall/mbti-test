@@ -33,9 +33,14 @@
       sdkUrl: "",
       storageKey: "ceptall_pro_purchase_v1",
       previewParam: "preview",
-      previewValue: "pro"
+      previewValue: "pro",
+      dodo: { enabled: false, default: false, payParam: "pay", appCode: "", checkoutUrl: "", verifyUrl: "" }
     },
     window.PAYPAL_CONFIG || {}
+  );
+  CONFIG.dodo = Object.assign(
+    { enabled: false, default: false, payParam: "pay", appCode: "", checkoutUrl: "", verifyUrl: "" },
+    CONFIG.dodo || {}
   );
 
 
@@ -658,11 +663,11 @@
   /* ---------- 잠금 카드 · PayPal 결제 영역 ---------- */
   function payBoxHTML(scope) {
     return '<div class="pp-box">' +
-      '<div class="pp-head"><b>' + esc(pt("payTitle")) + "</b><span>" + esc(CONFIG.priceText) + "</span></div>" +
-      '<p class="pp-sub">' + esc(pt("paySub", { n: CONFIG.accessDays })) + "</p>" +
+      '<div class="pp-head"><b>' + esc(pt(dodoActive() ? "payTitleD" : "payTitle")) + "</b><span>" + esc(CONFIG.priceText) + "</span></div>" +
+      '<p class="pp-sub">' + esc(pt(dodoActive() ? "paySubD" : "paySub", { n: CONFIG.accessDays })) + "</p>" +
       '<div class="pp-host" id="pp-host-' + scope + '"><div class="pp-loading">' + esc(pt("loading")) + "</div></div>" +
       '<div class="pp-note" id="pp-note-' + scope + '" role="status" aria-live="polite"></div>' +
-      '<p class="pp-fine">' + esc(pt("secure")) + "</p>" +
+      '<p class="pp-fine">' + esc(pt(dodoActive() ? "dodoSecure" : "secure")) + "</p>" +
       "</div>";
   }
 
@@ -682,7 +687,7 @@
       '<div class="pro-price-row"><span class="pro-price">' + esc(CONFIG.priceText) + "<small>" + esc(pt("priceSmall", { n: CONFIG.accessDays })) + "</small></span>" +
       '<span class="value-note">' + esc(pt("valueNote")) + "</span></div>" +
       payBoxHTML("main") +
-      '<p class="pro-lockfoot">' + esc(pt("lockFoot", { n: CONFIG.accessDays })) + "</p>" +
+      '<p class="pro-lockfoot">' + esc(pt(dodoActive() ? "lockFootD" : "lockFoot", { n: CONFIG.accessDays })) + "</p>" +
       "</div>";
   }
 
@@ -693,7 +698,7 @@
     }
     const rec = state.purch || {};
     const until = rec.expiresAt ? fmtDay(rec.expiresAt) : "";
-    return '<div class="pro-openbar"><span class="dot-live"></span><span>' + esc(pt("openBar")) +
+    return '<div class="pro-openbar"><span class="dot-live"></span><span>' + esc(pt((state.purch && state.purch.provider === "dodo") ? "openBarD" : "openBar")) +
       (rec.orderId ? ' · <code class="pp-oid">' + esc(rec.orderId) + "</code>" : "") +
       (until ? " · " + esc(pt("untilLabel", { d: until })) : "") + "</span>" +
       (rec.orderId ? '<button class="ob-btn" type="button" data-pro-act="copy">' + esc(pt("copy")) + "</button>" : "") +
@@ -748,7 +753,7 @@
       ? openBarHTML() + reportHTML(code, state.ratios)
       : lockHTML());
     bindPro(host);
-    if (!isUnlocked()) mountPayPal("main");
+    if (!isUnlocked()) mountPay("main");
     animateMeters(host);
     sync();
   }
@@ -780,6 +785,18 @@
       cancel: "결제를 취소했어요. 필요할 때 다시 눌러 주세요.",
       error: "결제 중 문제가 생겼어요. 잠시 후 다시 시도해 주세요.",
       secure: "결제는 PayPal에서 안전하게 처리되고, 카드 정보는 이 사이트에 저장되지 않아요.",
+      dodoBtn: "Dodo Payments로 결제",
+      dodoPreparing: "결제 페이지를 여는 중이에요…",
+      dodoFail: "결제 페이지를 열지 못했어요. 잠시 후 다시 시도해 주세요.",
+      dodoVerifying: "결제를 확인하는 중이에요…",
+      dodoVerifyFail: "결제 확인에 실패했어요. 잠시 후 새로고침해 주세요.",
+      dodoNotPaid: "결제가 아직 완료되지 않았어요(상태 {status}).",
+      dodoNewTab: "새 창에서 결제를 진행해 주세요. 결제가 끝나면 이 화면이 자동으로 열려요.",
+      dodoSecure: "결제는 Dodo Payments에서 안전하게 처리되고, 카드 정보는 이 사이트에 저장되지 않아요.",
+      payTitleD: "Dodo Payments로 결제하고 3개 앱 바로 열기",
+      paySubD: "{n}일 올패스 · 카드·카카오페이·네이버페이·페이코로 결제하면 세 앱 심화가 바로 열려요",
+      lockFootD: "Dodo Payments에서 카드·카카오페이·네이버페이·페이코로 1회 결제하면 {n}일 동안 이 브라우저에서 MBTI·이상형 도감·타로&사주 심화 리포트가 모두 열려요. 주문 ID는 화면과 이 브라우저에 남아 결제 확인에 쓸 수 있어요.",
+      openBarD: "심화 리포트 열림 · Dodo Payments 결제",
       lockFoot: "PayPal 계정이나 카드로 1회 결제하면 {n}일 동안 이 브라우저에서 MBTI·이상형 도감·타로&사주 심화 리포트가 모두 열려요. 주문 ID는 화면과 이 브라우저에 남아 결제 확인에 쓸 수 있어요.",
       expired: "이용 기간({n}일)이 끝나 잠금 상태로 돌아갔어요. 다시 결제하면 바로 열려요.",
       openBar: "심화 리포트 열림 · PayPal 결제",
@@ -816,6 +833,18 @@
       cancel: "Payment cancelled. You can try again whenever you like.",
       error: "Something went wrong during checkout. Please try again in a moment.",
       secure: "Payment is processed securely by PayPal. Card details are never stored on this site.",
+      dodoBtn: "Pay with Dodo Payments",
+      dodoPreparing: "Opening the checkout page…",
+      dodoFail: "Couldn't open the checkout page. Please try again shortly.",
+      dodoVerifying: "Confirming your payment…",
+      dodoVerifyFail: "Couldn't confirm the payment. Please refresh in a moment.",
+      dodoNotPaid: "The payment isn't complete yet (status {status}).",
+      dodoNewTab: "Please complete the payment in the new window. This screen unlocks automatically when it's done.",
+      dodoSecure: "Payment is processed securely by Dodo Payments. Card details are never stored on this site.",
+      payTitleD: "Pay with Dodo Payments and unlock all 3 apps",
+      paySubD: "{n}-day all-pass · pay by card, Kakao Pay, Naver Pay or PAYCO and all three deep reports unlock right away",
+      lockFootD: "A single payment with Dodo Payments (card, Kakao Pay, Naver Pay or PAYCO) unlocks the deep reports in all three apps on this browser for {n} days. Your order ID stays on this screen and in this browser for payment support.",
+      openBarD: "Deep report unlocked · Dodo Payments",
       lockFoot: "One payment with PayPal or a card opens the MBTI, Ideal Type and Tarot & Saju deep reports in this browser for {n} days. Your order ID stays on screen and in this browser so you can check the payment.",
       expired: "Your {n}-day pass has ended and the report is locked again. Pay again to reopen it.",
       openBar: "Deep report open · paid with PayPal",
@@ -852,6 +881,18 @@
       cancel: "決済をキャンセルしました。必要なときにまた押してください。",
       error: "決済中に問題が発生しました。しばらくしてからもう一度お試しください。",
       secure: "決済はPayPalで安全に処理され、カード情報がこのサイトに保存されることはありません。",
+      dodoBtn: "Dodo Paymentsで決済",
+      dodoPreparing: "決済ページを開いています…",
+      dodoFail: "決済ページを開けませんでした。しばらくしてからもう一度お試しください。",
+      dodoVerifying: "お支払いを確認しています…",
+      dodoVerifyFail: "お支払いを確認できませんでした。しばらくしてから再読み込みしてください。",
+      dodoNotPaid: "お支払いがまだ完了していません（状態 {status}）。",
+      dodoNewTab: "新しいウィンドウでお支払いを完了してください。完了するとこの画面が自動的に開きます。",
+      dodoSecure: "決済はDodo Paymentsで安全に処理され、カード情報がこのサイトに保存されることはありません。",
+      payTitleD: "Dodo Paymentsで決済して3つのアプリをすぐに開く",
+      paySubD: "{n}日間オールパス · カード・Kakao Pay・Naver Pay・PAYCOで決済すると3つのアプリの深読みがすぐに開きます",
+      lockFootD: "Dodo Paymentsでカード・Kakao Pay・Naver Pay・PAYCOを使って1回決済すると、{n}日間このブラウザでMBTI・理想のタイプ図鑑・タロット＆四柱の深読みレポートがすべて開きます。注文IDは画面とこのブラウザに残り、決済確認に使えます。",
+      openBarD: "深読みレポート解放 · Dodo Payments決済",
       lockFoot: "PayPalアカウントまたはカードで1回支払うと、{n}日間このブラウザでMBTI・理想のタイプ・タロット＆四柱の深掘りレポートがすべて開きます。注文IDは画面とこのブラウザに残るので、決済確認に使えます。",
       expired: "利用期間（{n}日）が終わり、再びロックされました。もう一度支払うとすぐに開きます。",
       openBar: "深掘りレポート表示中 · PayPal決済",
@@ -888,6 +929,18 @@
       cancel: "Pago cancelado. Puedes intentarlo de nuevo cuando quieras.",
       error: "Hubo un problema durante el pago. Inténtalo de nuevo en un momento.",
       secure: "PayPal procesa el pago de forma segura. Los datos de tu tarjeta no se guardan en este sitio.",
+      dodoBtn: "Pagar con Dodo Payments",
+      dodoPreparing: "Abriendo la página de pago…",
+      dodoFail: "No se pudo abrir la página de pago. Inténtalo de nuevo en un momento.",
+      dodoVerifying: "Confirmando tu pago…",
+      dodoVerifyFail: "No se pudo confirmar el pago. Recarga en un momento.",
+      dodoNotPaid: "El pago aún no se ha completado (estado {status}).",
+      dodoNewTab: "Completa el pago en la nueva ventana. Esta pantalla se abrirá automáticamente al terminar.",
+      dodoSecure: "Dodo Payments procesa el pago de forma segura. Los datos de tu tarjeta no se guardan en este sitio.",
+      payTitleD: "Paga con Dodo Payments y abre las 3 apps al instante",
+      paySubD: "Pase de {n} días · paga con tarjeta, Kakao Pay, Naver Pay o PAYCO y los informes profundos de las tres apps se abren al momento",
+      lockFootD: "Un solo pago con Dodo Payments (tarjeta, Kakao Pay, Naver Pay o PAYCO) abre los informes profundos de las tres apps en este navegador durante {n} días. El ID de pedido queda en esta pantalla y en este navegador para consultas de pago.",
+      openBarD: "Informe profundo abierto · Dodo Payments",
       lockFoot: "Con un solo pago por PayPal o tarjeta se abren en este navegador los informes de MBTI, Tipo ideal y Tarot y Saju durante {n} días. El ID de pedido queda en pantalla y en este navegador para que puedas comprobar el pago.",
       expired: "Tu pase de {n} días ha terminado y el informe está bloqueado otra vez. Paga de nuevo para reabrirlo.",
       openBar: "Informe profundo abierto · pagado con PayPal",
@@ -924,6 +977,18 @@
       cancel: "已取消付款。需要时随时可以再试。",
       error: "付款过程中出现问题。请稍后再试。",
       secure: "付款由 PayPal 安全处理，银行卡信息不会保存在本站。",
+      dodoBtn: "使用 Dodo Payments 付款",
+      dodoPreparing: "正在打开付款页面…",
+      dodoFail: "无法打开付款页面，请稍后再试。",
+      dodoVerifying: "正在确认付款…",
+      dodoVerifyFail: "无法确认付款，请稍后刷新页面。",
+      dodoNotPaid: "付款尚未完成（状态 {status}）。",
+      dodoNewTab: "请在新窗口中完成付款，完成后此页面会自动解锁。",
+      dodoSecure: "付款由 Dodo Payments 安全处理，银行卡信息不会保存在本站。",
+      payTitleD: "使用 Dodo Payments 付款，立即解锁 3 个应用",
+      paySubD: "{n} 天全通票 · 使用银行卡、Kakao Pay、Naver Pay 或 PAYCO 付款后，三个应用的深度报告立即解锁",
+      lockFootD: "在 Dodo Payments 使用银行卡、Kakao Pay、Naver Pay 或 PAYCO 付款一次，即可在此浏览器中解锁 MBTI、理想型图鉴、塔罗与四柱的深度报告 {n} 天。订单 ID 会保留在页面和此浏览器中，用于付款确认。",
+      openBarD: "深度报告已解锁 · Dodo Payments 付款",
       lockFoot: "用 PayPal 账户或银行卡付款一次，{n} 天内 MBTI、理想型图鉴、塔罗·四柱的深度报告将在此浏览器中全部开放。订单号会显示在页面上并保存在此浏览器中，便于核对付款。",
       expired: "{n} 天访问期已结束，报告重新上锁。再次付款即可打开。",
       openBar: "深度报告已打开 · PayPal 付款",
@@ -963,6 +1028,174 @@
     const s = pack[key] != null ? pack[key] : (PAY_TX.ko[key] != null ? PAY_TX.ko[key] : key);
     return String(s).replace(/\{(\w+)\}/g, function (m, k) {
       return vars && vars[k] != null ? vars[k] : m;
+    });
+  }
+
+
+  /* =========================================================
+     Dodo Payments (Checkout Session · n8n 경유)
+     · ?pay=dodo  → 이 브라우저는 Dodo 결제 (?pay=paypal 로 되돌림)
+     · CONFIG.dodo.default = true → 모든 방문자 Dodo (라이브 전환 1줄)
+     · API 키·상품 ID 는 n8n 에만 있고 프론트엔드에는 없다.
+     ========================================================= */
+  const DODO_FLAG_KEY = "ceptall_pay_provider_v1";
+  const DODO_PENDING_KEY = "ceptall_dodo_pending_v1";
+  let dodoBusy = false;
+
+  function dodoActive() {
+    const D = CONFIG.dodo || {};
+    let p = "";
+    try { p = String(new URLSearchParams(location.search).get(D.payParam || "pay") || "").toLowerCase(); } catch (e) {}
+    if (p === "dodo" && D.enabled) { try { localStorage.setItem(DODO_FLAG_KEY, "dodo"); } catch (e) {} return true; }
+    if (p === "paypal") { try { localStorage.removeItem(DODO_FLAG_KEY); } catch (e) {} return false; }
+    if (D.enabled && D.default) return true;
+    try { return !!(D.enabled && localStorage.getItem(DODO_FLAG_KEY) === "dodo"); } catch (e) { return false; }
+  }
+
+  function mountPay(scope) {
+    if (dodoActive()) mountDodo(scope);
+    else mountPayPal(scope);
+  }
+
+  function dodoReturnUrl() {
+    let u = location.origin + location.pathname + "?pay=dodo";
+    if (state.type) u += "&type=" + encodeURIComponent(state.type);
+    const lg = payLang();
+    if (lg && lg !== "ko") u += "&lang=" + encodeURIComponent(lg);
+    return u;
+  }
+
+  function saveDodoPending() {
+    try {
+      sessionStorage.setItem(DODO_PENDING_KEY, JSON.stringify({ app: CONFIG.dodo.appCode || "", type: state.type || "", ratios: state.ratios || null,  at: Date.now() }));
+    } catch (e) {}
+  }
+
+  function cleanDodoQuery() {
+    try {
+      const u = new URL(location.href);
+      ["payment_id", "subscription_id", "status", "license_key", "email"].forEach(function (k) { u.searchParams.delete(k); });
+      const qs = u.searchParams.toString();
+      history.replaceState(null, "", u.pathname + (qs ? "?" + qs : "") + (u.hash || ""));
+    } catch (e) {}
+  }
+
+  function dodoVerify(pid) {
+    const base = (CONFIG.dodo.verifyUrl || "").trim();
+    if (!base) return Promise.resolve({});
+    const url = base + (base.indexOf("?") >= 0 ? "&" : "?") +
+      "payment_id=" + encodeURIComponent(pid) + "&app=" + encodeURIComponent(CONFIG.dodo.appCode || "");
+    return fetch(url, { method: "GET" }).then(function (r) { return r.json(); }).catch(function () { return {}; });
+  }
+
+  function restoreAfterDodo() {
+    let p = null;
+    try { p = JSON.parse(sessionStorage.getItem(DODO_PENDING_KEY) || "null"); sessionStorage.removeItem(DODO_PENDING_KEY); } catch (e) {}
+    if (p && p.app === "mbti" && p.type && window.MBTILab && typeof window.MBTILab.demo === "function") {
+      window.MBTILab.demo(p.type, p.ratios || null);
+    }
+  }
+
+  function handleDodoReturn() {
+    let q;
+    try { q = new URLSearchParams(location.search); } catch (e) { return; }
+    const pid = q.get("payment_id") || "";
+    if (!pid) return;
+    const st = String(q.get("status") || "").toLowerCase();
+    cleanDodoQuery();
+    if (st && st !== "succeeded" && st !== "active") {
+      toast(pt("dodoNotPaid", { status: st || "-" }));
+      return;
+    }
+    toast(pt("dodoVerifying"));
+    dodoVerify(pid).then(function (d) {
+      if (!d || d.paid !== true) {
+        toast(pt("dodoVerifyFail"));
+        return;
+      }
+      const at = d.created_at ? new Date(d.created_at) : new Date();
+      const base = isNaN(at.getTime()) ? new Date() : at;
+      const rec = {
+        provider: "dodo",
+        orderId: pid,
+        status: "COMPLETED",
+        amount: String(CONFIG.amount),
+        currency: CONFIG.currency || "USD",
+        product: CONFIG.productName,
+        method: d.method || "",
+        at: base.toISOString(),
+        expiresAt: new Date(base.getTime() + Number(CONFIG.accessDays) * 86400000).toISOString()
+      };
+      savePurchase(rec);
+      caTrack("app_pay_click", "completed");
+      restoreAfterDodo();
+      rerender();
+      toast(pt("opened"));
+    });
+  }
+
+  function mountDodo(scope) {
+    const host = document.getElementById("pp-host-" + scope);
+    if (!host) return;
+    if (ppInst[scope]) { try { ppInst[scope].close(); } catch (e) {} delete ppInst[scope]; }
+    if (!CONFIG.dodo || !CONFIG.dodo.checkoutUrl) { payNote(scope, "err", pt("dodoFail")); return; }
+    host.innerHTML = "";
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "dodo-pay";
+    btn.innerHTML = '<span aria-hidden="true">💳</span><span>' + esc(pt("dodoBtn")) + "</span>";
+    btn.addEventListener("click", function () {
+      if (dodoBusy) return;
+      dodoBusy = true;
+      btn.disabled = true;
+      btn.classList.add("is-busy");
+      payNote(scope, "", pt("dodoPreparing"));
+      caTrack("app_pay_click", "click");
+      saveDodoPending();
+      const ko = /^ko/i.test(String(navigator.language || ""));
+      const body = { product: "allpass", app: CONFIG.dodo.appCode || "", returnUrl: dodoReturnUrl(), country: ko ? "KR" : "" };
+      fetch(CONFIG.dodo.checkoutUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      }).then(function (r) {
+        return r.json().then(function (j) { return { ok: r.ok, d: j || {} }; });
+      }).then(function (res) {
+        dodoBusy = false; btn.disabled = false; btn.classList.remove("is-busy");
+        const url = res.d && (res.d.checkout_url || res.d.checkoutUrl || "");
+        if (!res.ok || !url) { payNote(scope, "err", pt("dodoFail")); return; }
+        let w = null;
+        try { w = window.open(url, "_blank"); } catch (e) { w = null; }
+        if (w) { payNote(scope, "", pt("dodoNewTab")); return; }
+        payNote(scope, "", pt("dodoPreparing"));
+        try { (window.top || window).location.href = url; } catch (e) { location.href = url; }
+      }).catch(function () {
+        dodoBusy = false; btn.disabled = false; btn.classList.remove("is-busy");
+        payNote(scope, "err", pt("dodoFail"));
+      });
+    });
+    host.appendChild(btn);
+    payNote(scope, "", "");
+    sync();
+  }
+
+  function bindStorageSync() {
+    if (bindStorageSync._bound) return;
+    bindStorageSync._bound = true;
+    window.addEventListener("storage", function (e) {
+      if (!e || e.key !== CONFIG.storageKey) return;
+      const had = isUnlocked();
+      state.purch = loadPurchase();
+      if (state.purch) {
+        const exp = recordExpiry(state.purch);
+        if (exp !== null && exp <= Date.now()) { state.purch = null; state.expired = true; }
+      }
+      if (!had && isUnlocked()) {
+        if (state.type) rerender();
+        toast(pt("opened"));
+      } else {
+        if (state.type) rerender();
+      }
     });
   }
 
@@ -1141,6 +1374,8 @@
   }
 
   function init() {
+    handleDodoReturn();
+    bindStorageSync();
     relocalize();
     if (window.I18N) {
       window.I18N.onChange(function () {

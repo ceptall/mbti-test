@@ -38,5 +38,17 @@ window.PAYPAL_CONFIG = {
   storageKey: "ceptall_pro_purchase_v1",
   // 운영자 검수용 미리보기 파라미터 (?preview=pro)
   previewParam: "preview",
-  previewValue: "pro"
+  previewValue: "pro",
+  /* ── Dodo Payments (테스트·라이브 공용) ──────────────────────
+     ?pay=dodo 를 한 번 붙여 열면 이 브라우저는 Dodo 결제로 전환된다(?pay=paypal 로 되돌림).
+     라이브 전환: 아래 default 를 true 로 바꾸면 방문자 전부가 Dodo로 결제한다.
+     상품 ID·API 키는 n8n 안에만 있고 프론트엔드에는 비밀값이 없다. */
+  dodo: {
+    enabled: true,
+    default: false,
+    payParam: "pay",
+    appCode: "mbti",
+    checkoutUrl: "https://n8n.ceptall.co.kr/webhook/dodo-allpass-checkout",
+    verifyUrl: "https://n8n.ceptall.co.kr/webhook/dodo-verify"
+  }
 };

@@ -77,3 +77,23 @@ ceptall 심화 리포트가 함께 열립니다(공용 패스 개념).
 - 서버 검증·환불·영수증 재발급을 붙이려면 Secret key 를 서버(예: Cloudflare Worker, n8n)에 두고
   `GET /v1/notifications/verify-webhook-signature` 또는 Orders API 로 확인하는 단계가 필요합니다.
 - PayPal 결제는 계정·카드 모두 지원하며, 카드 정보는 이 사이트에 저장되지 않습니다.
+
+
+## Dodo Payments 전환 준비 (2026-12-20 · 테스트 모드)
+
+PayPal 결제는 그대로 기본값이고, **`?pay=dodo` 플래그로만** Dodo Payments 체크아웃이 열립니다.
+(한 번 `?pay=dodo` 로 열면 이 브라우저는 Dodo 로 고정되고, `?pay=paypal` 로 되돌립니다.)
+
+| 항목 | 값 |
+| --- | --- |
+| 상품 (test mode) | `ceptall 30-Day All-Pass` · `pdt_0NuTbAU3y0Qfih0Kch4Yl` · $2.99 일회성 (세금 포함) |
+| 체크아웃 세션 생성 | n8n `POST https://n8n.ceptall.co.kr/webhook/dodo-allpass-checkout` `{product:"allpass", app:"", returnUrl, country:"KR"}` |
+| 결제 확인 | n8n `GET https://n8n.ceptall.co.kr/webhook/dodo-verify?payment_id=pay_...&app=` |
+| 복귀 URL | `?pay=dodo&payment_id=pay_...&status=succeeded` → 확인 후 `localStorage["ceptall_pro_purchase_v1"]` 에 `provider:"dodo"` 기록 |
+| 설정 | `assets/pro-config.js` 의 `dodo` 블록 (`enabled` / `default` / `checkoutUrl` / `verifyUrl` / `appCode`) |
+
+- **라이브 전환**: Dodo KYC 완료 후 n8n 워크플로의 `apiBase` 를 `https://live.dodopayments.com` 으로, 상품 ID를 라이브 상품으로 바꾸고
+  n8n Header Auth 크레덴셜을 라이브 API 키로 교체한 뒤, `pro-config.js` 의 `dodo.default` 를 `true` 로 한 줄만 바꾸면 됩니다.
+- API 키·상품 ID는 프론트엔드에 없습니다(n8n 안에만 있음). Client Secret 은 GitHub 에 넣지 않습니다.
+- 결제 버튼은 `#pp-host-{scope}` 안에 `.dodo-pay` 버튼으로 그려지고, 새 창에서 체크아웃을 엽니다.
+  결제가 끝나면 원래 창은 `storage` 이벤트로 자동 잠금 해제됩니다.
