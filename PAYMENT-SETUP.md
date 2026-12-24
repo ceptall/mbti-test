@@ -109,3 +109,12 @@ PayPal 결제는 그대로 기본값이고, **`?pay=dodo` 플래그로만** Dodo
 - 페이앱 백엔드: WordPress `/wp-json/lab-payapp/v1/create` · `verify` (앱별 서버 고정 금액: mbti 1,900 / ideal 1,900 / tarot 2,900원).
   WPCode 스니펫 `13215` — PayApp 판매자 설정은 기존 `dm_payapp_settings` 옵션을 그대로 쓴다.
 - 페이앱 결제창: 휴대폰 번호 입력칸(`#payapp-phone`) → `recvphone` + `redirectpay=1` + `smsuse=n` → `PayApp.payrequest()` 팝업 → 3초 폴링 `verify` → `paid: true` 면 잠금 해제.
+
+
+### 페이앱 결제 복귀·새로고침 복원 (2026-12-25)
+
+- 결제창에서 돌아온 직후(`?pay=payapp&payapp_order=…&payapp_token=…`)나 결제 후 새로고침으로 iframe 주소의 결과 파라미터가 빠져도,
+  마지막 결과(유형·응답 비율 / 사주 입력값·뽑은 카드)를 `localStorage["ceptall_lab_state_mbti_v1"]` 에서 되살려 결과 화면을 그대로 보여 준다
+  (페이앱 복귀 직후이거나 이 앱의 24시간 이용권이 열려 있을 때만 복원 — 일반 방문자는 기존처럼 첫 화면).
+- 페이앱 복귀 확인 중에는 결제 상자에 "확인 중" 안내가 표시되고, 확인이 지연·취소되면 안내와 `다시 확인` 버튼이 나타난다.
+- 결제가 확인돼도 결제창이 이미 복귀 페이지(이 앱)로 돌아왔으면 그 창을 닫지 않는다.

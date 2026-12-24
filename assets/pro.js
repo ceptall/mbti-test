@@ -854,6 +854,10 @@
       payappPhoneHint: "페이앱 결제창으로 바로 이동하는 데 쓰여요. 문자는 발송하지 않아요.",
       payappPhoneReq: "휴대폰 번호를 입력해 주세요. (예: 010-1234-5678)",
       payappPhoneBad: "휴대폰 번호를 다시 확인해 주세요. (예: 010-1234-5678)",
+      payappReturnChecking: "페이앱 결제 결과를 확인하고 있어요… 잠시만 기다려 주세요.",
+      payappPendingSlow: "아직 결제가 확인되지 않았어요. 결제를 마쳤다면 잠시 후 '다시 확인'을 눌러 주세요.",
+      payappNotPaid: "결제가 완료되지 않았어요. 결제를 마쳤다면 '다시 확인'을 눌러 주세요.",
+      payappRecheck: "다시 확인",
       keepNote: "결제한 브라우저에서 24시간 동안 유지됩니다"
     },
     en: {
@@ -923,6 +927,10 @@
       payappPhoneHint: "Used to open the PayApp checkout directly. No SMS is sent.",
       payappPhoneReq: "Please enter your mobile number (e.g., 010-1234-5678).",
       payappPhoneBad: "Please check your mobile number (e.g., 010-1234-5678).",
+      payappReturnChecking: "Checking your PayApp payment… please wait a moment.",
+      payappPendingSlow: "Your payment isn't confirmed yet. If you finished paying, tap 'Check again' in a moment.",
+      payappNotPaid: "The payment wasn't completed. If you finished paying, tap 'Check again'.",
+      payappRecheck: "Check again",
       keepNote: "Stays active for 24 hours in the browser you paid with"
     },
     ja: {
@@ -992,6 +1000,10 @@
       payappPhoneHint: "PayAppの決済画面へ直接移動するために使います。SMSは送信しません。",
       payappPhoneReq: "携帯電話番号を入力してください（例：010-1234-5678）。",
       payappPhoneBad: "携帯電話番号をもう一度確認してください（例：010-1234-5678）。",
+      payappReturnChecking: "PayAppの決済結果を確認しています… 少しお待ちください。",
+      payappPendingSlow: "まだ決済が確認できません。お支払いを済ませた場合は、少ししてから「再確認」を押してください。",
+      payappNotPaid: "決済が完了していません。お支払いを済ませた場合は「再確認」を押してください。",
+      payappRecheck: "再確認",
       keepNote: "決済したブラウザで24時間有効です"
     },
     es: {
@@ -1061,6 +1073,10 @@
       payappPhoneHint: "Se usa para abrir directamente el pago de PayApp. No se envía ningún SMS.",
       payappPhoneReq: "Introduce tu número de móvil (ej.: 010-1234-5678).",
       payappPhoneBad: "Revisa tu número de móvil (ej.: 010-1234-5678).",
+      payappReturnChecking: "Confirmando tu pago de PayApp… espera un momento.",
+      payappPendingSlow: "Tu pago aún no está confirmado. Si ya pagaste, pulsa «Comprobar de nuevo» en un momento.",
+      payappNotPaid: "El pago no se completó. Si ya pagaste, pulsa «Comprobar de nuevo».",
+      payappRecheck: "Comprobar de nuevo",
       keepNote: "Válido durante 24 horas en el navegador donde realizaste el pago"
     },
     zh: {
@@ -1130,6 +1146,10 @@
       payappPhoneHint: "仅用于直接打开 PayApp 付款页面，不会发送短信。",
       payappPhoneReq: "请输入手机号码（例：010-1234-5678）。",
       payappPhoneBad: "请再次确认手机号码（例：010-1234-5678）。",
+      payappReturnChecking: "正在确认 PayApp 付款结果… 请稍候。",
+      payappPendingSlow: "付款尚未确认。如已完成付款，请稍后点击“再次确认”。",
+      payappNotPaid: "付款未完成。如已完成付款，请点击“再次确认”。",
+      payappRecheck: "再次确认",
       keepNote: "在付款的浏览器中保留 24 小时"
     }
   };
@@ -1185,6 +1205,8 @@
   const PAYAPP_PHONE_KEY = "ceptall_payapp_phone_v1";
   let payappBusy = false;
   let payappBtnEl = null;
+  let payappScope = "";
+  let payappReturnWatch = false;
   const payappCompleted = {};
 
   function payappConf() { return CONFIG.payapp || {}; }
@@ -1274,10 +1296,25 @@
     let tries = 0;
     const max = opts.max || 100;
     let closedSeen = 0;
+    const returnMode = !!opts.returnMode; // 결제창에서 돌아온 직후의 확인 — '확인 중' 안내 + 시간이 지나면 '다시 확인' 버튼
+    if (returnMode) {
+      payappReturnWatch = true;
+      if (payappScope) payNote(payappScope, "", pt("payappReturnChecking"));
+    }
     function stop() {
       payappBusy = false;
+      payappReturnWatch = false;
       payappButtonState(false);
       if (opts.onStop) { try { opts.onStop(); } catch (e) {} }
+    }
+    function recheck() {
+      watchPayAppOrder(orderId, token, { max: 20, returnMode: true, fromQuery: true });
+    }
+    function failNote() {
+      if (!opts.fromQuery) clearPayappPending();
+      if (opts.quiet) return;
+      const sc = opts.scope || payappScope;
+      if (sc) payNote(sc, "err", pt("payappPendingSlow"), { label: pt("payappRecheck"), fn: recheck });
     }
     function check() {
       tries++;
@@ -1286,14 +1323,26 @@
         .then(function (d) {
           if (d && d.paid) {
             completePayAppOrder(d, orderId);
-            if (opts.win) { try { if (!opts.win.closed) opts.win.close(); } catch (e) {} }
+            if (opts.win) {
+              try {
+                if (!opts.win.closed) {
+                  /* 결제창이 이미 이 앱(복귀 페이지)으로 돌아왔으면 창을 닫지 않는다 — 사용자가 결과를 보고 있는 창 */
+                  let own = false;
+                  try { own = !!(opts.win.location && opts.win.location.origin === location.origin); } catch (e) { own = false; }
+                  if (!own) opts.win.close();
+                }
+              } catch (e) {}
+            }
             stop();
             return;
           }
           const st = String((d && d.status) || "").toLowerCase();
           if (/(cancel|fail|expire|refund)/.test(st)) {
             clearPayappPending(); stop();
-            if (opts.scope && !opts.quiet) payNote(opts.scope, "", pt("payappCancel"));
+            const sc = opts.scope || payappScope;
+            if (returnMode) {
+              if (sc && !opts.quiet) payNote(sc, "err", pt("payappNotPaid"), { label: pt("payappRecheck"), fn: recheck });
+            } else if (sc && !opts.quiet) payNote(sc, "", pt("payappCancel"));
             return;
           }
           if (opts.win) {
@@ -1303,21 +1352,24 @@
               closedSeen++;
               if (closedSeen >= 2) {
                 stop();
-                if (opts.scope && !opts.quiet) payNote(opts.scope, "", pt("payappCancel"));
+                const sc = opts.scope || payappScope;
+                if (!returnMode && sc && !opts.quiet) payNote(sc, "", pt("payappCancel"));
                 return;
               }
             } else closedSeen = 0;
           }
           if (tries < max) { setTimeout(check, 3000); return; }
           stop();
-          if (opts.quiet) { clearPayappPending(); if (opts.scope) payNote(opts.scope, "", ""); }
-          else if (opts.scope) payNote(opts.scope, "err", pt("payappSlow"));
+          if (returnMode) { failNote(); return; }
+          if (opts.quiet) { clearPayappPending(); const sc = opts.scope || payappScope; if (sc) payNote(sc, "", ""); }
+          else { const sc = opts.scope || payappScope; if (sc) payNote(sc, "err", pt("payappSlow")); }
         })
         .catch(function () {
           if (tries < max) { setTimeout(check, 3000); return; }
           stop();
-          if (opts.quiet) { if (opts.scope) payNote(opts.scope, "", ""); }
-          else if (opts.scope) payNote(opts.scope, "err", pt("payappVerifyFail"));
+          if (returnMode) { failNote(); return; }
+          if (opts.quiet) { const sc = opts.scope || payappScope; if (sc) payNote(sc, "", ""); }
+          else { const sc = opts.scope || payappScope; if (sc) payNote(sc, "err", pt("payappVerifyFail")); }
         });
     }
     check();
@@ -1351,6 +1403,7 @@
   }
 
   function mountPayApp(scope) {
+    payappScope = scope;
     const host = document.getElementById("pp-host-" + scope);
     if (!host) return;
     if (ppInst[scope]) { try { ppInst[scope].close(); } catch (e) {} delete ppInst[scope]; }
@@ -1446,7 +1499,8 @@
       });
     });
     host.appendChild(btn);
-    payNote(scope, "", "");
+    if (payappReturnWatch) payNote(scope, "", pt("payappReturnChecking"));
+    else payNote(scope, "", "");
     sync();
   }
 
@@ -1459,11 +1513,11 @@
     const token = q.get("payapp_token") || "";
     const pending = readPayappPending();
     if (order && token) {
-      watchPayAppOrder(order, token, { max: 20 });
+      watchPayAppOrder(order, token, { max: 20, returnMode: true, fromQuery: true });
       return;
     }
     if (pending && pending.orderId && pending.token && Date.now() - Number(pending.at || 0) < 2 * 3600 * 1000) {
-      watchPayAppOrder(pending.orderId, pending.token, { max: 20, quiet: true });
+      watchPayAppOrder(pending.orderId, pending.token, { max: 20, returnMode: true });
       return;
     }
     if (pending) clearPayappPending();
@@ -1645,7 +1699,7 @@
   }
 
   /* ---------- 안내 문구 ---------- */
-  function payNote(scope, tone, msg) {
+  function payNote(scope, tone, msg, action) {
     const box = document.getElementById("pp-note-" + scope);
     if (!box) return;
     if (!msg) {
@@ -1654,7 +1708,12 @@
       return;
     }
     box.className = "pp-note is-on" + (tone === "err" ? " is-err" : tone === "ok" ? " is-ok" : "");
-    box.innerHTML = '<span aria-hidden="true">' + (tone === "err" ? "⚠️" : tone === "ok" ? "✅" : "ℹ️") + "</span><span>" + esc(msg) + "</span>";
+    box.innerHTML = '<span aria-hidden="true">' + (tone === "err" ? "⚠️" : tone === "ok" ? "✅" : "ℹ️") + "</span><span>" + esc(msg) + "</span>" +
+      (action && action.label ? '<button type="button" class="pp-act">' + esc(action.label) + "</button>" : "");
+    if (action && typeof action.fn === "function") {
+      const b = box.querySelector(".pp-act");
+      if (b) b.addEventListener("click", function (e) { e.preventDefault(); action.fn(); });
+    }
     sync();
   }
 

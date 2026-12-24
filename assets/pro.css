@@ -1133,6 +1133,11 @@
 }
 .pp-note.is-on.is-err { background: #fdecec; color: #a33636; }
 .pp-note.is-on.is-ok { background: #eaf7ef; color: #1f6b46; }
+.pp-note .pp-act {
+  margin-left: auto; flex: none; align-self: center; white-space: nowrap;
+  padding: 4px 9px; border-radius: 8px; border: 1px solid currentColor;
+  background: transparent; color: inherit; font: inherit; font-weight: 800; cursor: pointer;
+}
 .pp-fine { margin: 10px 0 0; font-size: 11px; line-height: 1.55; color: var(--ink-2); opacity: 0.85; }
 .pp-oid { font-size: 11.5px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0; }
 

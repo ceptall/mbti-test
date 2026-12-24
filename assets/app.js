@@ -15,6 +15,52 @@
     return l === "ko" ? "" : "&lang=" + l;
   }
 
+  /* ---------- 마지막 결과 저장 (결제 복귀·새로고침 뒤 결과 복원) ----------
+     · WP 셸에서 돌아오거나 새로고침하면 iframe 주소에 결과 파라미터가 빠져 결과 화면이 사라진다.
+     · 결과를 그릴 때마다 마지막 결과를 저장해 두고, 결제 복귀 직후이거나 이 앱의
+       24시간 이용권이 열려 있을 때만 되살린다. */
+  const LAB_STATE_KEY = "ceptall_lab_state_mbti_v1";
+  const LAB_STATE_TTL = 24 * 3600 * 1000;
+  function labClearState() { try { localStorage.removeItem(LAB_STATE_KEY); } catch (e) {} }
+  function labRestoreAllowed() {
+    try {
+      const q = new URLSearchParams(location.search);
+      if (q.get("payapp_order") && q.get("payapp_token")) return true;
+      const cfg = window.PAYPAL_CONFIG || {};
+      if (sessionStorage.getItem("ceptall_payapp_pending_" + (cfg.appId || "mbti"))) return true;
+      const keys = [cfg.storageKey, cfg.legacyStorageKey];
+      for (let i = 0; i < keys.length; i++) {
+        if (!keys[i]) continue;
+        try {
+          const r = JSON.parse(localStorage.getItem(keys[i]) || "null");
+          if (!r || !r.orderId) continue;
+          const exp = r.expiresAt ? Date.parse(r.expiresAt) : NaN;
+          if (isNaN(exp) || exp > Date.now()) return true;
+        } catch (e) {}
+      }
+    } catch (e) {}
+    return false;
+  }
+  function labSaveState() {
+    if (!state.type) return;
+    try {
+      localStorage.setItem(LAB_STATE_KEY, JSON.stringify({ type: state.type, ratios: state.ratios || null, at: Date.now() }));
+    } catch (e) {}
+  }
+  function restoreSaved() {
+    if (!labRestoreAllowed()) return false;
+    try {
+      const s = JSON.parse(localStorage.getItem(LAB_STATE_KEY) || "null");
+      if (!s || !s.type || !TYPES[s.type]) return false;
+      if (s.at && Date.now() - s.at > LAB_STATE_TTL) return false;
+      state.type = s.type;
+      state.ratios = Array.isArray(s.ratios) ? s.ratios : null;
+      renderResult();
+      show("result");
+      return true;
+    } catch (e) { return false; }
+  }
+
   /* ---------- toast / share ---------- */
   function toast(msg) {
     const el = $("#toast");
@@ -166,6 +212,7 @@
     state.type = code;
     state.ratios = ratios;
     history.replaceState(null, "", "?type=" + code + (window.I18N && window.I18N.lang() !== "ko" ? "&lang=" + window.I18N.lang() : ""));
+    labSaveState();
     renderResult();
     show("result");
   }
@@ -281,6 +328,7 @@
         state.type = b.dataset.code;
         state.ratios = null;
         closeSheet();
+        labSaveState();
         renderResult();
         show("result");
         history.replaceState(null, "", "?type=" + state.type + (window.I18N && window.I18N.lang() !== "ko" ? "&lang=" + window.I18N.lang() : ""));
@@ -303,6 +351,7 @@
     state.locked = false;
     state.type = null;
     state.ratios = null;
+    labClearState();
     history.replaceState(null, "", location.pathname + (window.I18N && window.I18N.lang() !== "ko" ? "?lang=" + window.I18N.lang() : ""));
     show("quiz");
     renderQuiz();
@@ -331,7 +380,7 @@
     });
     $("#sheet-bg").addEventListener("click", closeSheet);
     $("#sheet-close").addEventListener("click", closeSheet);
-    if (!restore()) show("intro");
+    if (!restore()) { if (!restoreSaved()) show("intro"); }
 
     // 언어 변경 → 지금 화면을 그 언어로 다시 그린다
     if (window.I18N) {
