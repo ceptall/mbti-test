@@ -97,3 +97,14 @@ PayPal 결제는 그대로 기본값이고, **`?pay=dodo` 플래그로만** Dodo
 - API 키·상품 ID는 프론트엔드에 없습니다(n8n 안에만 있음). Client Secret 은 GitHub 에 넣지 않습니다.
 - 결제 버튼은 `#pp-host-{scope}` 안에 `.dodo-pay` 버튼으로 그려지고, 새 창에서 체크아웃을 엽니다.
   결제가 끝나면 원래 창은 `storage` 이벤트로 자동 잠금 해제됩니다.
+
+
+## 앱 단독 30일 이용권 + PayApp(한국어) 분기 (2026-12-25)
+
+- 가격: 한국어(ko) 화면 = 페이앱(PayApp) 원화 **1,900원**, 해외(en·ja·es·zh) = PayPal USD **$1.99**.
+  (이전의 `30일 올패스`(3개 앱 묶음) 대신 앱별 단독 결제로 변경 — 다른 앱의 잠금은 열지 않는다.)
+- 결제 수단 분기: `?pay=payapp` 또는 `lang === "ko"` → 페이앱 · `?pay=paypal` → PayPal · `?pay=dodo` → Dodo 테스트 분기.
+- 저장: `localStorage["ceptall_pro_purchase_mbti_v1"]` (이 앱 전용). 예전 공용 기록 `ceptall_pro_purchase_v1` 은 이미 결제한 이용자 호환용으로 계속 인정한다.
+- 페이앱 백엔드: WordPress `/wp-json/lab-payapp/v1/create` · `verify` (앱별 서버 고정 금액: mbti 1,900 / ideal 1,900 / tarot 2,900원).
+  WPCode 스니펫 `13215` — PayApp 판매자 설정은 기존 `dm_payapp_settings` 옵션을 그대로 쓴다.
+- 페이앱 결제창: 휴대폰 번호 입력칸(`#payapp-phone`) → `recvphone` + `redirectpay=1` + `smsuse=n` → `PayApp.payrequest()` 팝업 → 3초 폴링 `verify` → `paid: true` 면 잠금 해제.

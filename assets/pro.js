@@ -24,23 +24,32 @@
       intent: "capture",
       amount: "2.99",
       priceText: "$2.99",
-      // 기간제 이용권 — 결제 완료 시점부터 accessDays일
+      // 기간제 이용권 — 결제 완료 시점부터 accessDays일 (이 앱의 심화 리포트만 열림)
       accessDays: 30,
-      priceNote: "30일 올패스 · MBTI·이상형 도감·타로&사주 3개 앱",
+      priceNote: "30일 이용권 · MBTI 심화 리포트",
       productName: "MBTI 심화 리포트",
       // PayPal 결제창에 표시되는 상품 설명
       itemDesc: "ceptall MBTI Deep Insight Report",
       sdkUrl: "",
-      storageKey: "ceptall_pro_purchase_v1",
+      appId: "mbti",
+      // 이 앱 전용 이용권 저장 키 (앱끼리 서로 열어 주지 않는다)
+      storageKey: "ceptall_pro_purchase_mbti_v1",
+      // 예전 '30일 올패스' 공용 기록 — 이미 결제한 이용자 호환용으로 계속 인정
+      legacyStorageKey: "ceptall_pro_purchase_v1",
       previewParam: "preview",
       previewValue: "pro",
-      dodo: { enabled: false, default: false, payParam: "pay", appCode: "", checkoutUrl: "", verifyUrl: "" }
+      dodo: { enabled: false, default: false, payParam: "pay", appCode: "", checkoutUrl: "", verifyUrl: "" },
+      payapp: { enabled: false, default: false, payParam: "pay", appId: "", krw: 0, krwText: "", createUrl: "", verifyUrl: "", healthUrl: "", jsUrl: "https://lite.payapp.kr/public/api/v2/payapp-lite.js" }
     },
     window.PAYPAL_CONFIG || {}
   );
   CONFIG.dodo = Object.assign(
     { enabled: false, default: false, payParam: "pay", appCode: "", checkoutUrl: "", verifyUrl: "" },
     CONFIG.dodo || {}
+  );
+  CONFIG.payapp = Object.assign(
+    { enabled: false, default: false, payParam: "pay", appId: "", krw: 0, krwText: "", createUrl: "", verifyUrl: "", healthUrl: "", jsUrl: "https://lite.payapp.kr/public/api/v2/payapp-lite.js" },
+    CONFIG.payapp || {}
   );
 
 
@@ -111,9 +120,10 @@
          amount, currency, product, at, expiresAt }
      · 만료일(expiresAt)은 결제 시각 + accessDays(30)일.
   ------------------------------------------------ */
-  function loadPurchase() {
+  function readPurchaseKey(key) {
+    if (!key) return null;
     try {
-      const raw = localStorage.getItem(CONFIG.storageKey);
+      const raw = localStorage.getItem(key);
       if (!raw) return null;
       const d = JSON.parse(raw);
       if (!d || !d.orderId) return null;
@@ -121,6 +131,15 @@
     } catch (e) {
       return null;
     }
+  }
+  /* 이 앱 전용 기록을 먼저 보고, 없으면 예전 '30일 올패스' 공용 기록(legacyStorageKey)을 인정한다.
+     (공용 기록으로 이미 결제했던 이용자가 잠기지 않도록 — 새 결제는 앱 전용 키에만 저장된다) */
+  function loadPurchase() {
+    const own = readPurchaseKey(CONFIG.storageKey);
+    const legacy = (CONFIG.legacyStorageKey && CONFIG.legacyStorageKey !== CONFIG.storageKey) ? readPurchaseKey(CONFIG.legacyStorageKey) : null;
+    if (own && recordValid(own)) return own;
+    if (legacy && recordValid(legacy)) return legacy;
+    return own || legacy;
   }
   function savePurchase(rec) {
     state.purch = rec;
@@ -642,32 +661,26 @@
       '<span class="pro-blur-tag">🔒 ' + esc(pt("sampleTag")) + "</span></div>";
   }
 
-  /* 30일 올패스 · 3개 앱 공통 배지 (이 앱은 is-cur 로 강조) */
+  /* 앱 단독 30일 이용권 배지 (다른 앱의 잠금은 열지 않는다) */
   function passStripHTML() {
-    const apps = [
-      ["🧠", "appMbti", "mbti"],
-      ["💘", "appIdeal", "ideal"],
-      ["🔮", "appTarot", "tarot"]
-    ];
     return '<div class="pass-strip">' +
       '<span class="pass-pill">✦ ' + esc(pt("passBadge", { n: CONFIG.accessDays })) + "</span>" +
       '<span class="pass-sub">' + esc(pt("passSub", { n: CONFIG.accessDays })) + "</span>" +
-      "</div>" +
-      '<div class="pass-apps">' +
-      apps.map(function (a) {
-        return '<span class="pass-app' + (a[2] === "mbti" ? " is-cur" : "") + '"><i>' + a[0] + "</i>" + esc(pt(a[1])) + "<b>✓</b></span>";
-      }).join("") +
       "</div>";
   }
 
   /* ---------- 잠금 카드 · PayPal 결제 영역 ---------- */
   function payBoxHTML(scope) {
+    const prov = payProvider();
+    const titleKey = prov === "dodo" ? "payTitleD" : (prov === "payapp" ? "payTitleP" : "payTitle");
+    const subKey = prov === "dodo" ? "paySubD" : (prov === "payapp" ? "paySubP" : "paySub");
+    const fineKey = prov === "dodo" ? "dodoSecure" : (prov === "payapp" ? "payappSecure" : "secure");
     return '<div class="pp-box">' +
-      '<div class="pp-head"><b>' + esc(pt(dodoActive() ? "payTitleD" : "payTitle")) + "</b><span>" + esc(CONFIG.priceText) + "</span></div>" +
-      '<p class="pp-sub">' + esc(pt(dodoActive() ? "paySubD" : "paySub", { n: CONFIG.accessDays })) + "</p>" +
-      '<div class="pp-host" id="pp-host-' + scope + '"><div class="pp-loading">' + esc(pt("loading")) + "</div></div>" +
+      '<div class="pp-head"><b>' + esc(pt(titleKey)) + "</b><span>" + esc(priceLabel()) + "</span></div>" +
+      '<p class="pp-sub">' + esc(pt(subKey, { n: CONFIG.accessDays })) + "</p>" +
+      '<div class="pp-host" id="pp-host-' + scope + '"><div class="pp-loading">' + esc(pt(prov === "payapp" ? "loadingP" : "loading")) + "</div></div>" +
       '<div class="pp-note" id="pp-note-' + scope + '" role="status" aria-live="polite"></div>' +
-      '<p class="pp-fine">' + esc(pt(dodoActive() ? "dodoSecure" : "secure")) + "</p>" +
+      '<p class="pp-fine">' + esc(pt(fineKey)) + "</p>" +
       "</div>";
   }
 
@@ -684,10 +697,10 @@
       teaserHTML(state.type) +
       '<p class="feats-head">' + esc(pt("featsHead")) + "</p>" +
       '<ul class="pro-feats">' + feats.map((f) => '<li><span class="tick">✦</span><span>' + f + "</span></li>").join("") + "</ul>" +
-      '<div class="pro-price-row"><span class="pro-price">' + esc(CONFIG.priceText) + "<small>" + esc(pt("priceSmall", { n: CONFIG.accessDays })) + "</small></span>" +
+      '<div class="pro-price-row"><span class="pro-price">' + esc(priceLabel()) + "<small>" + esc(pt("priceSmall", { n: CONFIG.accessDays })) + "</small></span>" +
       '<span class="value-note">' + esc(pt("valueNote")) + "</span></div>" +
       payBoxHTML("main") +
-      '<p class="pro-lockfoot">' + esc(pt(dodoActive() ? "lockFootD" : "lockFoot", { n: CONFIG.accessDays })) + "</p>" +
+      '<p class="pro-lockfoot">' + esc(pt(payProvider() === "dodo" ? "lockFootD" : (payProvider() === "payapp" ? "lockFootP" : "lockFoot"), { n: CONFIG.accessDays })) + "</p>" +
       "</div>";
   }
 
@@ -698,7 +711,7 @@
     }
     const rec = state.purch || {};
     const until = rec.expiresAt ? fmtDay(rec.expiresAt) : "";
-    return '<div class="pro-openbar"><span class="dot-live"></span><span>' + esc(pt((state.purch && state.purch.provider === "dodo") ? "openBarD" : "openBar")) +
+    return '<div class="pro-openbar"><span class="dot-live"></span><span>' + esc(pt((state.purch && state.purch.provider === "dodo") ? "openBarD" : ((state.purch && state.purch.provider === "payapp") ? "openBarP" : "openBar"))) +
       (rec.orderId ? ' · <code class="pp-oid">' + esc(rec.orderId) + "</code>" : "") +
       (until ? " · " + esc(pt("untilLabel", { d: until })) : "") + "</span>" +
       (rec.orderId ? '<button class="ob-btn" type="button" data-pro-act="copy">' + esc(pt("copy")) + "</button>" : "") +
@@ -773,8 +786,8 @@
   /* 결제 UI 문구 — 언어별 */
   const PAY_TX = {
     ko: {
-      payTitle: "PayPal로 결제하고 3개 앱 바로 열기",
-      paySub: "{n}일 올패스 · 결제가 끝나면 이 브라우저에서 세 앱 심화가 모두 열려요",
+      payTitle: "PayPal로 결제하고 심화 리포트 바로 열기",
+      paySub: "{n}일 이용권 · 결제가 끝나면 이 브라우저에서 이 리포트가 열려요",
       loading: "PayPal 결제 버튼을 불러오는 중…",
       sdkFail: "PayPal 결제 버튼을 불러오지 못했어요. 네트워크를 확인한 뒤 새로고침해 주세요.",
       noRender: "이 브라우저에서는 PayPal 결제 버튼을 표시할 수 없어요. 다른 브라우저에서 열어 주세요.",
@@ -793,21 +806,23 @@
       dodoNotPaid: "결제가 아직 완료되지 않았어요(상태 {status}).",
       dodoNewTab: "새 창에서 결제를 진행해 주세요. 결제가 끝나면 이 화면이 자동으로 열려요.",
       dodoSecure: "결제는 Dodo Payments에서 안전하게 처리되고, 카드 정보는 이 사이트에 저장되지 않아요.",
-      payTitleD: "Dodo Payments로 결제하고 3개 앱 바로 열기",
-      paySubD: "{n}일 올패스 · 카드·카카오페이·네이버페이·페이코로 결제하면 세 앱 심화가 바로 열려요",
-      lockFootD: "Dodo Payments에서 카드·카카오페이·네이버페이·페이코로 1회 결제하면 {n}일 동안 이 브라우저에서 MBTI·이상형 도감·타로&사주 심화 리포트가 모두 열려요. 주문 ID는 화면과 이 브라우저에 남아 결제 확인에 쓸 수 있어요.",
+      payTitleD: "Dodo Payments로 결제하고 심화 리포트 바로 열기",
+      paySubD: "{n}일 이용권 · 카드·카카오페이·네이버페이·페이코로 결제하면 이 리포트가 바로 열려요",
+      lockFootD: "Dodo Payments에서 카드·카카오페이·네이버페이·페이코로 1회 결제하면 {n}일 동안 이 브라우저에서 MBTI 심화 리포트가 열려요. 주문 ID는 화면과 이 브라우저에 남아 결제 확인에 쓸 수 있어요.",
       openBarD: "심화 리포트 열림 · Dodo Payments 결제",
-      lockFoot: "PayPal 계정이나 카드로 1회 결제하면 {n}일 동안 이 브라우저에서 MBTI·이상형 도감·타로&사주 심화 리포트가 모두 열려요. 주문 ID는 화면과 이 브라우저에 남아 결제 확인에 쓸 수 있어요.",
+      lockFoot: "PayPal 계정이나 카드로 1회 결제하면 {n}일 동안 이 브라우저에서 MBTI 심화 리포트가 열려요. 주문 ID는 화면과 이 브라우저에 남아 결제 확인에 쓸 수 있어요.",
+      lockFootP: "페이앱에서 카드·계좌이체 등으로 1회 결제하면 {n}일 동안 이 브라우저에서 MBTI 심화 리포트가 열려요. 주문 ID는 화면과 이 브라우저에 남아 결제 확인에 쓸 수 있어요.",
       expired: "이용 기간({n}일)이 끝나 잠금 상태로 돌아갔어요. 다시 결제하면 바로 열려요.",
       openBar: "심화 리포트 열림 · PayPal 결제",
+      openBarP: "심화 리포트 열림 · 페이앱 결제",
       orderIdLabel: "주문 ID",
       untilLabel: "{d}까지",
       copy: "주문 ID 복사",
       copied: "주문 ID를 복사했어요",
-      passBadge: "ceptall 30일 올패스",
-      passSub: "{n}일 · 3개 앱",
-      passLine: "한 번 결제로 <b>MBTI · 이상형 도감 · 타로&사주</b> 심화 리포트가 {n}일 동안 <b>모두</b> 열려요.",
-      lockHead: "심화 리포트 전체 열기 — 30일 올패스",
+      passBadge: "ceptall {n}일 심화 리포트",
+      passSub: "{n}일 · 이 앱 전용 이용권",
+      passLine: "결제 1회로 <b>MBTI 심화 리포트</b>가 {n}일 동안 열려요.",
+      lockHead: "MBTI 심화 리포트 열기 — 30일 이용권",
       appMbti: "MBTI 심화",
       appIdeal: "이상형 도감 심화",
       appTarot: "타로 & 사주 심화",
@@ -817,12 +832,30 @@
       feat2: "<b>소비·재테크</b> — 충동소비 트리거, 새는 지점, 나에게 맞는 저축·투자",
       feat3: "<b>커리어·협업</b> — 강점 포지션, 부딪히는 지점, 번아웃 신호와 회복법",
       feat4: "<b>내 축 비율(E/I·S/N·T/F·J/P)</b> — 같은 유형과 나를 가르는 응답 비율 해석",
-      priceSmall: "{n}일 · 3개 앱 모두",
-      valueNote: "커피 한 잔보다 저렴한 30일"
+      priceSmall: "{n}일 이용권",
+      valueNote: "커피 한 잔보다 저렴한 30일",
+      loadingP: "페이앱 결제창을 준비하는 중…",
+      payTitleP: "페이앱으로 결제하고 심화 리포트 바로 열기",
+      paySubP: "{n}일 이용권 · 결제가 끝나면 이 브라우저에서 이 리포트가 열려요",
+      payappSecure: "결제는 페이앱(PayApp)에서 안전하게 처리되고, 카드 정보는 이 사이트에 저장되지 않아요.",
+      payappBtn: "페이앱으로 결제 · {amount}",
+      payappPreparing: "페이앱 결제창을 여는 중이에요…",
+      payappStartFail: "페이앱 결제를 시작하지 못했어요. 잠시 후 다시 시도해 주세요.",
+      payappConfirming: "페이앱 결제 결과를 확인하고 있어요… 결제 창에서 결제를 마쳐 주세요.",
+      payappPopupBlocked: "페이앱 결제 창을 열지 못했어요. 브라우저의 팝업 차단을 풀고 다시 시도해 주세요.",
+      payappCancel: "페이앱 결제 창을 닫았어요. 결제를 마치지 않았다면 다시 시도할 수 있어요.",
+      payappSlow: "결제 확인이 늦어지고 있어요. 결제를 마쳤다면 잠시 후 새로고침해 주세요.",
+      payappVerifyFail: "결제 확인에 실패했어요. 잠시 후 새로고침해 주세요.",
+      payappVerified: "결제가 확인됐어요 · 심화 리포트를 열었어요",
+      payappPhoneLabel: "휴대폰 번호",
+      payappPhonePh: "010-1234-5678",
+      payappPhoneHint: "페이앱 결제창으로 바로 이동하는 데 쓰여요. 문자는 발송하지 않아요.",
+      payappPhoneReq: "휴대폰 번호를 입력해 주세요. (예: 010-1234-5678)",
+      payappPhoneBad: "휴대폰 번호를 다시 확인해 주세요. (예: 010-1234-5678)"
     },
     en: {
-      payTitle: "Pay with PayPal and open all 3 apps",
-      paySub: "{n}-day all-pass · once payment completes, all three deep reports open in this browser",
+      payTitle: "Pay with PayPal and unlock this deep report",
+      paySub: "{n}-day pass · this deep report opens in this browser once payment completes",
       loading: "Loading PayPal checkout…",
       sdkFail: "Couldn't load the PayPal checkout button. Check your connection and refresh the page.",
       noRender: "PayPal checkout can't be shown in this browser. Please open this page in another browser.",
@@ -841,21 +874,23 @@
       dodoNotPaid: "The payment isn't complete yet (status {status}).",
       dodoNewTab: "Please complete the payment in the new window. This screen unlocks automatically when it's done.",
       dodoSecure: "Payment is processed securely by Dodo Payments. Card details are never stored on this site.",
-      payTitleD: "Pay with Dodo Payments and unlock all 3 apps",
-      paySubD: "{n}-day all-pass · pay by card, Kakao Pay, Naver Pay or PAYCO and all three deep reports unlock right away",
-      lockFootD: "A single payment with Dodo Payments (card, Kakao Pay, Naver Pay or PAYCO) unlocks the deep reports in all three apps on this browser for {n} days. Your order ID stays on this screen and in this browser for payment support.",
+      payTitleD: "Pay with Dodo Payments and unlock this deep report",
+      paySubD: "{n}-day pass · pay by card, Kakao Pay, Naver Pay or PAYCO and this deep report unlocks right away",
+      lockFootD: "A single payment with Dodo Payments (card, Kakao Pay, Naver Pay or PAYCO) opens the MBTI deep report in this browser for {n} days. Your order ID stays on this screen and in this browser for payment support.",
       openBarD: "Deep report unlocked · Dodo Payments",
-      lockFoot: "One payment with PayPal or a card opens the MBTI, Ideal Type and Tarot & Saju deep reports in this browser for {n} days. Your order ID stays on screen and in this browser so you can check the payment.",
+      lockFoot: "One payment with PayPal or a card opens the MBTI deep report in this browser for {n} days. Your order ID stays on screen and in this browser so you can check the payment.",
+      lockFootP: "One payment with PayApp (card, bank transfer and other PayApp methods) opens the MBTI deep report in this browser for {n} days. Your order ID stays on screen and in this browser so you can check the payment.",
       expired: "Your {n}-day pass has ended and the report is locked again. Pay again to reopen it.",
       openBar: "Deep report open · paid with PayPal",
+      openBarP: "Deep report open · paid with PayApp",
       orderIdLabel: "Order ID",
       untilLabel: "until {d}",
       copy: "Copy order ID",
       copied: "Order ID copied",
-      passBadge: "ceptall 30-day all-pass",
-      passSub: "{n} days · 3 apps",
-      passLine: "One payment opens <b>all three</b> deep reports — <b>MBTI, Ideal Type and Tarot & Saju</b> — for {n} days.",
-      lockHead: "Unlock the full deep reports — 30-day all-pass",
+      passBadge: "ceptall {n}-day deep report",
+      passSub: "{n} days · this app only",
+      passLine: "One payment opens the <b>MBTI deep report</b> for {n} days.",
+      lockHead: "Unlock the MBTI deep report — 30-day pass",
       appMbti: "MBTI deep",
       appIdeal: "Ideal Type deep",
       appTarot: "Tarot & Saju deep",
@@ -865,12 +900,30 @@
       feat2: "<b>Money habits</b> — impulse-spending triggers, where it leaks, saving and investing that fits you",
       feat3: "<b>Career & teamwork</b> — your strong position, friction points, burnout signals and recovery",
       feat4: "<b>Your axis ratios (E/I · S/N · T/F · J/P)</b> — what separates you from others of the same type",
-      priceSmall: "{n} days · all 3 apps",
-      valueNote: "Less than one coffee for 30 days"
+      priceSmall: "{n}-day pass",
+      valueNote: "Less than one coffee for 30 days",
+      loadingP: "Preparing the PayApp checkout…",
+      payTitleP: "Pay with PayApp and unlock this deep report",
+      paySubP: "{n}-day pass · this deep report opens in this browser once payment completes",
+      payappSecure: "Payment is processed securely by PayApp; card details are never stored on this site.",
+      payappBtn: "Pay with PayApp · {amount}",
+      payappPreparing: "Opening the PayApp checkout…",
+      payappStartFail: "Couldn't start the PayApp checkout. Please try again shortly.",
+      payappConfirming: "Confirming your PayApp payment… finish the payment in the PayApp window.",
+      payappPopupBlocked: "Couldn't open the PayApp payment window. Allow pop-ups in your browser and try again.",
+      payappCancel: "The PayApp payment window was closed. You can try again if you didn't finish paying.",
+      payappSlow: "Payment confirmation is taking longer. If you finished paying, please refresh in a moment.",
+      payappVerifyFail: "Couldn't confirm the payment. Please refresh in a moment.",
+      payappVerified: "Payment confirmed · your deep report is open",
+      payappPhoneLabel: "Mobile number",
+      payappPhonePh: "010-1234-5678",
+      payappPhoneHint: "Used to open the PayApp checkout directly. No SMS is sent.",
+      payappPhoneReq: "Please enter your mobile number (e.g., 010-1234-5678).",
+      payappPhoneBad: "Please check your mobile number (e.g., 010-1234-5678)."
     },
     ja: {
-      payTitle: "PayPalで支払って3アプリをすぐ開く",
-      paySub: "{n}日オールパス · 決済が完了すると、このブラウザで3アプリの深掘りがすべて開きます",
+      payTitle: "PayPalで支払って深掘りレポートをすぐ開く",
+      paySub: "{n}日利用券 · 決済が完了すると、このブラウザでこのレポートが開きます",
       loading: "PayPal決済ボタンを読み込んでいます…",
       sdkFail: "PayPal決済ボタンを読み込めませんでした。通信状況を確認して再読み込みしてください。",
       noRender: "このブラウザではPayPal決済ボタンを表示できません。別のブラウザで開いてください。",
@@ -889,21 +942,23 @@
       dodoNotPaid: "お支払いがまだ完了していません（状態 {status}）。",
       dodoNewTab: "新しいウィンドウでお支払いを完了してください。完了するとこの画面が自動的に開きます。",
       dodoSecure: "決済はDodo Paymentsで安全に処理され、カード情報がこのサイトに保存されることはありません。",
-      payTitleD: "Dodo Paymentsで決済して3つのアプリをすぐに開く",
-      paySubD: "{n}日間オールパス · カード・Kakao Pay・Naver Pay・PAYCOで決済すると3つのアプリの深読みがすぐに開きます",
-      lockFootD: "Dodo Paymentsでカード・Kakao Pay・Naver Pay・PAYCOを使って1回決済すると、{n}日間このブラウザでMBTI・理想のタイプ図鑑・タロット＆四柱の深読みレポートがすべて開きます。注文IDは画面とこのブラウザに残り、決済確認に使えます。",
+      payTitleD: "Dodo Paymentsで決済して深掘りレポートをすぐに開く",
+      paySubD: "{n}日利用券 · カード・Kakao Pay・Naver Pay・PAYCOで決済するとこのレポートがすぐに開きます",
+      lockFootD: "Dodo Paymentsでカード・Kakao Pay・Naver Pay・PAYCOを使って1回決済すると、{n}日間このブラウザでMBTI深掘りレポートが開きます。注文IDは画面とこのブラウザに残り、決済確認に使えます。",
       openBarD: "深読みレポート解放 · Dodo Payments決済",
-      lockFoot: "PayPalアカウントまたはカードで1回支払うと、{n}日間このブラウザでMBTI・理想のタイプ・タロット＆四柱の深掘りレポートがすべて開きます。注文IDは画面とこのブラウザに残るので、決済確認に使えます。",
+      lockFoot: "PayPalアカウントまたはカードで1回支払うと、{n}日間このブラウザでMBTI深掘りレポートが開きます。注文IDは画面とこのブラウザに残るので、決済確認に使えます。",
+      lockFootP: "PayAppでカード・銀行振込などを使って1回決済すると、{n}日間このブラウザでMBTI深掘りレポートが開きます。注文IDは画面とこのブラウザに残るので、決済確認に使えます。",
       expired: "利用期間（{n}日）が終わり、再びロックされました。もう一度支払うとすぐに開きます。",
       openBar: "深掘りレポート表示中 · PayPal決済",
+      openBarP: "深掘りレポート表示中 · PayApp決済",
       orderIdLabel: "注文ID",
       untilLabel: "{d}まで",
       copy: "注文IDをコピー",
       copied: "注文IDをコピーしました",
-      passBadge: "ceptall 30日オールパス",
-      passSub: "{n}日 · 3アプリ",
-      passLine: "1回の決済で<b>MBTI・理想のタイプ・タロット＆四柱</b>の深掘りレポートが{n}日間<b>すべて</b>開きます。",
-      lockHead: "深掘りレポートをすべて開く — 30日オールパス",
+      passBadge: "ceptall {n}日 深掘りレポート",
+      passSub: "{n}日 · このアプリ専用",
+      passLine: "1回の決済で<b>MBTI深掘りレポート</b>が{n}日間開きます。",
+      lockHead: "MBTI深掘りレポートを開く — 30日利用券",
       appMbti: "MBTI深掘り",
       appIdeal: "理想のタイプ深掘り",
       appTarot: "タロット＆四柱深掘り",
@@ -913,12 +968,30 @@
       feat2: "<b>お金の使い方</b> — 衝動買いの引き金、漏れやすい所、あなたに合う貯蓄・投資",
       feat3: "<b>キャリア・協働</b> — 強みのポジション、ぶつかる点、バーンアウトのサインと回復法",
       feat4: "<b>軸の比率（E/I・S/N・T/F・J/P）</b> — 同じタイプとの違いを分ける回答比率の解釈",
-      priceSmall: "{n}日 · 3アプリすべて",
-      valueNote: "コーヒー1杯より安い30日間"
+      priceSmall: "{n}日利用券",
+      valueNote: "コーヒー1杯より安い30日間",
+      loadingP: "PayAppの決済画面を準備しています…",
+      payTitleP: "PayAppで支払って深掘りレポートをすぐ開く",
+      paySubP: "{n}日利用券 · 決済が完了すると、このブラウザでこのレポートが開きます",
+      payappSecure: "決済はPayAppで安全に処理され、カード情報はこのサイトに保存されません。",
+      payappBtn: "PayAppで決済 · {amount}",
+      payappPreparing: "PayAppの決済画面を開いています…",
+      payappStartFail: "PayAppの決済を開始できませんでした。しばらくしてからもう一度お試しください。",
+      payappConfirming: "PayAppの決済結果を確認しています… 決済ウィンドウでお支払いを完了してください。",
+      payappPopupBlocked: "PayAppの決済ウィンドウを開けませんでした。ブラウザのポップアップブロックを解除してからもう一度お試しください。",
+      payappCancel: "PayAppの決済ウィンドウを閉じました。お支払いが完了していない場合はもう一度お試しいただけます。",
+      payappSlow: "決済の確認に時間がかかっています。お支払いを済ませた場合は、しばらくしてから再読み込みしてください。",
+      payappVerifyFail: "決済を確認できませんでした。しばらくしてから再読み込みしてください。",
+      payappVerified: "お支払いを確認しました · 深掘りレポートを開きました",
+      payappPhoneLabel: "携帯電話番号",
+      payappPhonePh: "010-1234-5678",
+      payappPhoneHint: "PayAppの決済画面へ直接移動するために使います。SMSは送信しません。",
+      payappPhoneReq: "携帯電話番号を入力してください（例：010-1234-5678）。",
+      payappPhoneBad: "携帯電話番号をもう一度確認してください（例：010-1234-5678）。"
     },
     es: {
-      payTitle: "Paga con PayPal y abre las 3 apps",
-      paySub: "Pase total de {n} días · al completar el pago se abren los tres informes en este navegador",
+      payTitle: "Paga con PayPal y abre este informe profundo",
+      paySub: "Pase de {n} días · este informe se abre en este navegador en cuanto se completa el pago",
       loading: "Cargando el botón de pago de PayPal…",
       sdkFail: "No se pudo cargar el botón de pago de PayPal. Revisa tu conexión y vuelve a cargar la página.",
       noRender: "PayPal no se puede mostrar en este navegador. Abre esta página en otro navegador.",
@@ -937,21 +1010,23 @@
       dodoNotPaid: "El pago aún no se ha completado (estado {status}).",
       dodoNewTab: "Completa el pago en la nueva ventana. Esta pantalla se abrirá automáticamente al terminar.",
       dodoSecure: "Dodo Payments procesa el pago de forma segura. Los datos de tu tarjeta no se guardan en este sitio.",
-      payTitleD: "Paga con Dodo Payments y abre las 3 apps al instante",
-      paySubD: "Pase de {n} días · paga con tarjeta, Kakao Pay, Naver Pay o PAYCO y los informes profundos de las tres apps se abren al momento",
-      lockFootD: "Un solo pago con Dodo Payments (tarjeta, Kakao Pay, Naver Pay o PAYCO) abre los informes profundos de las tres apps en este navegador durante {n} días. El ID de pedido queda en esta pantalla y en este navegador para consultas de pago.",
+      payTitleD: "Paga con Dodo Payments y abre este informe profundo al instante",
+      paySubD: "Pase de {n} días · paga con tarjeta, Kakao Pay, Naver Pay o PAYCO y este informe profundo se abre al momento",
+      lockFootD: "Un solo pago con Dodo Payments (tarjeta, Kakao Pay, Naver Pay o PAYCO) abre el informe profundo de MBTI en este navegador durante {n} días. El ID de pedido queda en esta pantalla y en este navegador para consultas de pago.",
       openBarD: "Informe profundo abierto · Dodo Payments",
-      lockFoot: "Con un solo pago por PayPal o tarjeta se abren en este navegador los informes de MBTI, Tipo ideal y Tarot y Saju durante {n} días. El ID de pedido queda en pantalla y en este navegador para que puedas comprobar el pago.",
+      lockFoot: "Con un solo pago por PayPal o tarjeta se abre en este navegador el informe profundo de MBTI durante {n} días. El ID de pedido queda en pantalla y en este navegador para que puedas comprobar el pago.",
+      lockFootP: "Con un solo pago por PayApp (tarjeta, transferencia y otros métodos de PayApp) se abre en este navegador el informe profundo de MBTI durante {n} días. El ID de pedido queda en pantalla y en este navegador para que puedas comprobar el pago.",
       expired: "Tu pase de {n} días ha terminado y el informe está bloqueado otra vez. Paga de nuevo para reabrirlo.",
       openBar: "Informe profundo abierto · pagado con PayPal",
+      openBarP: "Informe profundo abierto · pagado con PayApp",
       orderIdLabel: "ID de pedido",
       untilLabel: "hasta {d}",
       copy: "Copiar ID de pedido",
       copied: "ID de pedido copiado",
-      passBadge: "Pase total de 30 días · ceptall",
-      passSub: "{n} días · 3 apps",
-      passLine: "Un solo pago abre <b>los tres</b> informes profundos — <b>MBTI, Tipo ideal y Tarot y Saju</b> — durante {n} días.",
-      lockHead: "Abre todos los informes profundos — pase de 30 días",
+      passBadge: "Informe profundo de {n} días · ceptall",
+      passSub: "{n} días · solo esta app",
+      passLine: "Un solo pago abre el <b>informe profundo de MBTI</b> durante {n} días.",
+      lockHead: "Abre el informe profundo de MBTI — pase de 30 días",
       appMbti: "MBTI profundo",
       appIdeal: "Tipo ideal profundo",
       appTarot: "Tarot y Saju profundo",
@@ -961,12 +1036,30 @@
       feat2: "<b>Dinero</b> — qué dispara tus compras impulsivas, dónde se te escapa y qué ahorro e inversión te encajan",
       feat3: "<b>Carrera y equipo</b> — tu posición fuerte, los puntos de choque, señales de desgaste y cómo recuperarte",
       feat4: "<b>Tus proporciones de eje (E/I · S/N · T/F · J/P)</b> — qué te separa de otros de tu mismo tipo",
-      priceSmall: "{n} días · las 3 apps",
-      valueNote: "Menos que un café por 30 días"
+      priceSmall: "Pase de {n} días",
+      valueNote: "Menos que un café por 30 días",
+      loadingP: "Preparando el pago con PayApp…",
+      payTitleP: "Paga con PayApp y abre este informe profundo",
+      paySubP: "Pase de {n} días · este informe se abre en este navegador al completarse el pago",
+      payappSecure: "PayApp procesa el pago de forma segura. Los datos de tu tarjeta no se guardan en este sitio.",
+      payappBtn: "Pagar con PayApp · {amount}",
+      payappPreparing: "Abriendo el pago de PayApp…",
+      payappStartFail: "No se pudo iniciar el pago con PayApp. Inténtalo de nuevo en un momento.",
+      payappConfirming: "Confirmando tu pago de PayApp… completa el pago en la ventana de PayApp.",
+      payappPopupBlocked: "No se pudo abrir la ventana de pago de PayApp. Permite las ventanas emergentes en tu navegador e inténtalo de nuevo.",
+      payappCancel: "Se cerró la ventana de pago de PayApp. Si no completaste el pago, puedes intentarlo de nuevo.",
+      payappSlow: "La confirmación del pago está tardando. Si ya pagaste, recarga en un momento.",
+      payappVerifyFail: "No se pudo confirmar el pago. Recarga en un momento.",
+      payappVerified: "Pago confirmado · tu informe profundo está abierto",
+      payappPhoneLabel: "Número de móvil",
+      payappPhonePh: "010-1234-5678",
+      payappPhoneHint: "Se usa para abrir directamente el pago de PayApp. No se envía ningún SMS.",
+      payappPhoneReq: "Introduce tu número de móvil (ej.: 010-1234-5678).",
+      payappPhoneBad: "Revisa tu número de móvil (ej.: 010-1234-5678)."
     },
     zh: {
-      payTitle: "用 PayPal 付款，立即打开 3 个应用",
-      paySub: "{n} 天全场通票 · 付款完成后，三个应用的深度报告将在本浏览器中全部打开",
+      payTitle: "用 PayPal 付款，立即打开这份深度报告",
+      paySub: "{n} 天访问券 · 付款完成后，这份报告将在此浏览器中打开",
       loading: "正在加载 PayPal 付款按钮…",
       sdkFail: "无法加载 PayPal 付款按钮。请检查网络后刷新页面。",
       noRender: "此浏览器无法显示 PayPal 付款按钮。请换一个浏览器打开。",
@@ -985,21 +1078,23 @@
       dodoNotPaid: "付款尚未完成（状态 {status}）。",
       dodoNewTab: "请在新窗口中完成付款，完成后此页面会自动解锁。",
       dodoSecure: "付款由 Dodo Payments 安全处理，银行卡信息不会保存在本站。",
-      payTitleD: "使用 Dodo Payments 付款，立即解锁 3 个应用",
-      paySubD: "{n} 天全通票 · 使用银行卡、Kakao Pay、Naver Pay 或 PAYCO 付款后，三个应用的深度报告立即解锁",
-      lockFootD: "在 Dodo Payments 使用银行卡、Kakao Pay、Naver Pay 或 PAYCO 付款一次，即可在此浏览器中解锁 MBTI、理想型图鉴、塔罗与四柱的深度报告 {n} 天。订单 ID 会保留在页面和此浏览器中，用于付款确认。",
+      payTitleD: "使用 Dodo Payments 付款，立即解锁这份深度报告",
+      paySubD: "{n} 天访问券 · 使用银行卡、Kakao Pay、Naver Pay 或 PAYCO 付款后，这份报告立即解锁",
+      lockFootD: "在 Dodo Payments 使用银行卡、Kakao Pay、Naver Pay 或 PAYCO 付款一次，即可在此浏览器中解锁 MBTI 深度报告 {n} 天。订单 ID 会保留在页面和此浏览器中，用于付款确认。",
       openBarD: "深度报告已解锁 · Dodo Payments 付款",
-      lockFoot: "用 PayPal 账户或银行卡付款一次，{n} 天内 MBTI、理想型图鉴、塔罗·四柱的深度报告将在此浏览器中全部开放。订单号会显示在页面上并保存在此浏览器中，便于核对付款。",
+      lockFoot: "用 PayPal 账户或银行卡付款一次，{n} 天内 MBTI 深度报告 将在此浏览器中打开。订单号会显示在页面上并保存在此浏览器中，便于核对付款。",
+      lockFootP: "用 PayApp（银行卡、银行转账等 PayApp 付款方式）付款一次，{n} 天内 MBTI 深度报告 将在此浏览器中打开。订单号会显示在页面上并保存在此浏览器中，便于核对付款。",
       expired: "{n} 天访问期已结束，报告重新上锁。再次付款即可打开。",
       openBar: "深度报告已打开 · PayPal 付款",
+      openBarP: "深度报告已打开 · PayApp 付款",
       orderIdLabel: "订单号",
       untilLabel: "至 {d}",
       copy: "复制订单号",
       copied: "订单号已复制",
-      passBadge: "ceptall 30 天全场通票",
-      passSub: "{n} 天 · 3 个应用",
-      passLine: "一次付款即可在 {n} 天内<b>全部</b>打开 <b>MBTI · 理想型图鉴 · 塔罗与四柱</b> 深度报告。",
-      lockHead: "解锁全部深度报告 — 30 天全场通票",
+      passBadge: "ceptall {n} 天深度报告",
+      passSub: "{n} 天 · 仅限本应用",
+      passLine: "一次付款即可在 {n} 天内打开<b>MBTI 深度报告</b>。",
+      lockHead: "解锁 MBTI 深度报告 — 30 天访问券",
       appMbti: "MBTI 深读",
       appIdeal: "理想型图鉴深读",
       appTarot: "塔罗 · 四柱深读",
@@ -1009,8 +1104,26 @@
       feat2: "<b>消费理财</b> — 冲动消费的触发点、漏财之处、适合你的储蓄与投资",
       feat3: "<b>职业·协作</b> — 你的优势位置、摩擦点、倦怠信号与恢复法",
       feat4: "<b>你的轴比例（E/I · S/N · T/F · J/P）</b> — 同类型之间差异的解读",
-      priceSmall: "{n} 天 · 3 个应用全部",
-      valueNote: "30 天不到一杯咖啡的价格"
+      priceSmall: "{n} 天访问券",
+      valueNote: "30 天不到一杯咖啡的价格",
+      loadingP: "正在准备 PayApp 付款…",
+      payTitleP: "用 PayApp 付款，立即打开这份深度报告",
+      paySubP: "{n} 天访问券 · 付款完成后，这份报告将在此浏览器中打开",
+      payappSecure: "付款由 PayApp 安全处理，银行卡信息不会保存在本站。",
+      payappBtn: "使用 PayApp 付款 · {amount}",
+      payappPreparing: "正在打开 PayApp 付款页面…",
+      payappStartFail: "无法开始 PayApp 付款，请稍后再试。",
+      payappConfirming: "正在确认 PayApp 付款结果… 请在付款窗口中完成付款。",
+      payappPopupBlocked: "无法打开 PayApp 付款窗口。请在浏览器中允许弹出窗口后重试。",
+      payappCancel: "已关闭 PayApp 付款窗口。如果尚未完成付款，可以再试一次。",
+      payappSlow: "付款确认延迟。如已完成付款，请稍后刷新页面。",
+      payappVerifyFail: "无法确认付款，请稍后刷新页面。",
+      payappVerified: "付款已确认 · 深度报告已打开",
+      payappPhoneLabel: "手机号码",
+      payappPhonePh: "010-1234-5678",
+      payappPhoneHint: "仅用于直接打开 PayApp 付款页面，不会发送短信。",
+      payappPhoneReq: "请输入手机号码（例：010-1234-5678）。",
+      payappPhoneBad: "请再次确认手机号码（例：010-1234-5678）。"
     }
   };
 
@@ -1047,13 +1160,312 @@
     let p = "";
     try { p = String(new URLSearchParams(location.search).get(D.payParam || "pay") || "").toLowerCase(); } catch (e) {}
     if (p === "dodo" && D.enabled) { try { localStorage.setItem(DODO_FLAG_KEY, "dodo"); } catch (e) {} return true; }
-    if (p === "paypal") { try { localStorage.removeItem(DODO_FLAG_KEY); } catch (e) {} return false; }
+    if (p === "paypal" || p === "payapp") { try { localStorage.removeItem(DODO_FLAG_KEY); } catch (e) {} return false; }
     if (D.enabled && D.default) return true;
     try { return !!(D.enabled && localStorage.getItem(DODO_FLAG_KEY) === "dodo"); } catch (e) { return false; }
   }
 
+  /* =========================================================
+     PayApp (국내 원화 결제 · WordPress lab-payapp REST 경유)
+     · 한국어(ko) 방문자 → 페이앱(원화) · 해외(en·ja·es·zh) → PayPal (USD)
+     · ?pay=payapp / ?pay=paypal 로 이 브라우저에서만 수동 전환(테스트)
+     · ?pay=dodo 는 기존 Dodo Payments 테스트 분기
+     · 금액·결제 확인·피드백 웹훅은 ceptall.co.kr 의 lab-payapp REST 가 담당하고
+       PayApp 키는 WordPress 옵션에만 있다. 이 파일에는 공개 URL·금액만 둔다.
+     ========================================================= */
+  const PAYAPP_FLAG_KEY = "ceptall_payapp_" + (CONFIG.appId || "app");
+  const PAYAPP_PENDING_KEY = "ceptall_payapp_pending_" + (CONFIG.appId || "app");
+  const PAYAPP_PHONE_KEY = "ceptall_payapp_phone_v1";
+  let payappBusy = false;
+  let payappBtnEl = null;
+  const payappCompleted = {};
+
+  function payappConf() { return CONFIG.payapp || {}; }
+  function krwText(n) { return Number(n || 0).toLocaleString("ko-KR") + "원"; }
+
+  function payappActive() {
+    const P = payappConf();
+    if (!P.enabled) return false;
+    const payParam = P.payParam || "pay";
+    try {
+      const v = String(new URLSearchParams(location.search).get(payParam) || "").toLowerCase();
+      if (v === "payapp") {
+        try { sessionStorage.setItem(PAYAPP_FLAG_KEY, "payapp"); localStorage.removeItem(DODO_FLAG_KEY); } catch (e) {}
+        return true;
+      }
+      if (v === "paypal" || v === "dodo") {
+        try { sessionStorage.removeItem(PAYAPP_FLAG_KEY); } catch (e) {}
+        return false;
+      }
+      if (sessionStorage.getItem(PAYAPP_FLAG_KEY) === "payapp") return true;
+    } catch (e) {}
+    return !!(P.default && payLang() === "ko");
+  }
+  /* 지금 이 방문자가 쓸 결제 수단: dodo(테스트 플래그) > payapp(한국어 방문자) > paypal(그 외) */
+  function payProvider() {
+    if (dodoActive()) return "dodo";
+    if (payappActive()) return "payapp";
+    return "paypal";
+  }
+  function priceLabel() {
+    if (payProvider() === "payapp") {
+      const P = payappConf();
+      return P.krwText || krwText(P.krw);
+    }
+    return CONFIG.priceText;
+  }
+
+  /* PayApp 결제창 바로 열기(redirectpay=1)는 recvphone이 있어야 동작한다(PayApp 문서).
+     문자는 보내지 않으므로(smsuse=n) 구매자 휴대폰 번호를 한 번 받아 기억해 둔다. */
+  function payappPhoneDigits(raw) {
+    let d = String(raw || "").replace(/[^0-9]/g, "");
+    if (d.indexOf("82") === 0 && d.length >= 12 && d.length <= 13) d = "0" + d.slice(2);
+    return d;
+  }
+  function payappPhoneValid(d) { return /^01[016789][0-9]{7,8}$/.test(String(d || "")); }
+  function payappPhoneSaved() {
+    try { return payappPhoneDigits(localStorage.getItem(PAYAPP_PHONE_KEY) || ""); } catch (e) { return ""; }
+  }
+  function payappPhoneSave(d) { try { localStorage.setItem(PAYAPP_PHONE_KEY, d); } catch (e) {} }
+
+  function loadPayAppJs() {
+    return new Promise(function (resolve, reject) {
+      if (window.PayApp) return resolve();
+      const s = document.createElement("script");
+      s.src = payappConf().jsUrl || "https://lite.payapp.kr/public/api/v2/payapp-lite.js";
+      s.onload = function () { resolve(); };
+      s.onerror = function () { reject(new Error("payapp js")); };
+      document.head.appendChild(s);
+    });
+  }
+
+  function readPayappPending() {
+    try {
+      const p = JSON.parse(sessionStorage.getItem(PAYAPP_PENDING_KEY) || "null");
+      return p && p.orderId ? p : null;
+    } catch (e) { return null; }
+  }
+  function clearPayappPending() { try { sessionStorage.removeItem(PAYAPP_PENDING_KEY); } catch (e) {} }
+  function cleanPayAppQuery() {
+    try {
+      const u = new URL(location.href);
+      ["payapp_order", "payapp_token"].forEach(function (k) { u.searchParams.delete(k); });
+      const qs = u.searchParams.toString();
+      history.replaceState(null, "", u.pathname + (qs ? "?" + qs : "") + (u.hash || ""));
+    } catch (e) {}
+  }
+  function payappButtonState(busy) {
+    if (!payappBtnEl) return;
+    payappBtnEl.disabled = !!busy;
+    payappBtnEl.classList.toggle("is-busy", !!busy);
+  }
+
+  /* PayApp 결제 확인 폴링 — 결제는 PayAppWindow 팝업에서 진행되고,
+     WordPress 피드백 웹훅이 주문을 paid 로 바꾸면 이 창에서 바로 잠금을 푼다. */
+  function watchPayAppOrder(orderId, token, opts) {
+    opts = opts || {};
+    let tries = 0;
+    const max = opts.max || 100;
+    let closedSeen = 0;
+    function stop() {
+      payappBusy = false;
+      payappButtonState(false);
+      if (opts.onStop) { try { opts.onStop(); } catch (e) {} }
+    }
+    function check() {
+      tries++;
+      fetch(payappConf().verifyUrl + "?orderId=" + encodeURIComponent(orderId) + "&token=" + encodeURIComponent(token))
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          if (d && d.paid) {
+            completePayAppOrder(d, orderId);
+            if (opts.win) { try { if (!opts.win.closed) opts.win.close(); } catch (e) {} }
+            stop();
+            return;
+          }
+          const st = String((d && d.status) || "").toLowerCase();
+          if (/(cancel|fail|expire|refund)/.test(st)) {
+            clearPayappPending(); stop();
+            if (opts.scope && !opts.quiet) payNote(opts.scope, "", pt("payappCancel"));
+            return;
+          }
+          if (opts.win) {
+            let closed = false;
+            try { closed = !!opts.win.closed; } catch (e) {}
+            if (closed) {
+              closedSeen++;
+              if (closedSeen >= 2) {
+                stop();
+                if (opts.scope && !opts.quiet) payNote(opts.scope, "", pt("payappCancel"));
+                return;
+              }
+            } else closedSeen = 0;
+          }
+          if (tries < max) { setTimeout(check, 3000); return; }
+          stop();
+          if (opts.quiet) { clearPayappPending(); if (opts.scope) payNote(opts.scope, "", ""); }
+          else if (opts.scope) payNote(opts.scope, "err", pt("payappSlow"));
+        })
+        .catch(function () {
+          if (tries < max) { setTimeout(check, 3000); return; }
+          stop();
+          if (opts.quiet) { if (opts.scope) payNote(opts.scope, "", ""); }
+          else if (opts.scope) payNote(opts.scope, "err", pt("payappVerifyFail"));
+        });
+    }
+    check();
+  }
+
+  function completePayAppOrder(d, payappOrderId) {
+    const key = String(payappOrderId || (d && d.mulNo) || "");
+    if (key && payappCompleted[key]) return null;
+    if (key) payappCompleted[key] = 1;
+    clearPayappPending();
+    cleanPayAppQuery();
+    const at = new Date();
+    const rec = {
+      provider: "payapp",
+      orderId: String(CONFIG.appId || "LAB").toUpperCase() + "-" + at.getTime().toString(36).toUpperCase(),
+      captureId: (d && d.mulNo) || payappOrderId || "",
+      status: "COMPLETED",
+      amount: Number((d && d.amountKrw) || payappConf().krw || 0),
+      amountKrw: Number((d && d.amountKrw) || payappConf().krw || 0),
+      amountUsd: String(CONFIG.amount),
+      currency: "KRW",
+      product: CONFIG.productName,
+      at: at.toISOString(),
+      expiresAt: new Date(at.getTime() + Number(CONFIG.accessDays) * 86400000).toISOString()
+    };
+    savePurchase(rec);
+    caTrack("app_pay_click", "completed");
+    rerender();
+    toast(pt("payappVerified"));
+    return rec;
+  }
+
+  function mountPayApp(scope) {
+    const host = document.getElementById("pp-host-" + scope);
+    if (!host) return;
+    if (ppInst[scope]) { try { ppInst[scope].close(); } catch (e) {} delete ppInst[scope]; }
+    host.innerHTML = "";
+    const phoneWrap = document.createElement("label");
+    phoneWrap.className = "payapp-phone";
+    phoneWrap.setAttribute("for", "payapp-phone");
+    phoneWrap.innerHTML =
+      '<span class="payapp-phone-label">' + esc(pt("payappPhoneLabel")) + "</span>" +
+      '<input class="payapp-phone-input" type="tel" id="payapp-phone" inputmode="tel" autocomplete="tel" maxlength="16" placeholder="' + esc(pt("payappPhonePh")) + '" />' +
+      '<span class="payapp-phone-hint">' + esc(pt("payappPhoneHint")) + "</span>";
+    host.appendChild(phoneWrap);
+    const phoneInput = phoneWrap.querySelector("input");
+    const savedPhone = payappPhoneSaved();
+    if (savedPhone) phoneInput.value = savedPhone;
+    phoneInput.addEventListener("input", function () { payNote(scope, "", ""); });
+
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "dodo-pay";
+    btn.innerHTML = '<span aria-hidden="true">💳</span><span>' + esc(pt("payappBtn", { amount: priceLabel() })) + "</span>";
+    payappBtnEl = btn;
+    btn.addEventListener("click", function () {
+      if (payappBusy) return;
+      const phone = payappPhoneDigits(phoneInput.value);
+      if (!payappPhoneValid(phone)) {
+        payNote(scope, "err", pt(phone ? "payappPhoneBad" : "payappPhoneReq"));
+        try { phoneInput.focus(); } catch (e) {}
+        return;
+      }
+      payappPhoneSave(phone);
+      payappBusy = true;
+      payappButtonState(true);
+      payNote(scope, "", pt("payappPreparing"));
+      caTrack("app_pay_click", "click");
+      /* 복귀 URL 은 이 앱 화면 주소(location.href) — ?type= 등 결과 파라미터를 그대로 유지한다.
+         (부모 셸 주소는 결과 파라미터가 없어 돌아왔을 때 결과 화면을 복원할 수 없다) */
+      const retUrl = location.href;
+      fetch(payappConf().createUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ app: payappConf().appId || CONFIG.appId, returnUrl: retUrl })
+      }).then(function (r) {
+        return r.text().then(function (txt) {
+          let j = {}; try { j = txt ? JSON.parse(txt) : {}; } catch (e) { j = {}; }
+          return { ok: r.ok, d: j };
+        });
+      }).then(function (res) {
+        const d = res.d || {};
+        if (!res.ok || !d.orderId) throw new Error(d.message || "payapp create failed");
+        try { sessionStorage.setItem(PAYAPP_PENDING_KEY, JSON.stringify({ orderId: d.orderId, token: d.token, at: Date.now() })); } catch (e) {}
+        return loadPayAppJs().then(function () {
+          PayApp.setParam("userid", d.userid);
+          PayApp.setParam("shopname", d.shopname || "ceptall");
+          PayApp.setParam("goodname", d.goodname || CONFIG.productName);
+          PayApp.setParam("price", String(d.amountKrw));
+          PayApp.setParam("feedbackurl", d.feedbackurl);
+          PayApp.setParam("returnurl", d.returnurl);
+          PayApp.setParam("var1", d.orderId);
+          PayApp.setParam("var2", d.token);
+          /* redirectpay=1 + recvphone + shopname/goodname/price 가 있으면 lite.payapp.kr/pay 가
+             결제요청 메시지 화면 대신 결제창으로 바로 보낸다. openpaytype 은 비워 둔다. */
+          PayApp.setParam("recvphone", phone);
+          PayApp.setParam("redirectpay", "1");
+          PayApp.setParam("smsuse", "n");
+          PayApp.setParam("checkretry", "y");
+          PayApp.setParam("skip_cstpage", "y");
+          let win = null;
+          const origOpen = window.open;
+          try {
+            window.open = function () {
+              const w = origOpen.apply(window, arguments);
+              if (!win && w) win = w;
+              return w;
+            };
+            PayApp.payrequest();
+          } finally {
+            try { window.open = origOpen; } catch (e) {}
+          }
+          if (!win) {
+            clearPayappPending();
+            payappBusy = false; payappButtonState(false);
+            payNote(scope, "err", pt("payappPopupBlocked"));
+            return;
+          }
+          payNote(scope, "", pt("payappConfirming"));
+          watchPayAppOrder(d.orderId, d.token, { win: win, max: 100, scope: scope });
+        });
+      }).catch(function () {
+        payappBusy = false; payappButtonState(false);
+        clearPayappPending();
+        payNote(scope, "err", pt("payappStartFail"));
+      });
+    });
+    host.appendChild(btn);
+    payNote(scope, "", "");
+    sync();
+  }
+
+  /* PayApp 결제창에서 돌아왔을 때 — 쿼리 파라미터가 함께 전달된 경우 (또는 이 탭에 남은 주문으로 재확인) */
+  function handlePayAppReturn() {
+    if (!payappConf().enabled) return;
+    let q;
+    try { q = new URLSearchParams(location.search); } catch (e) { return; }
+    const order = q.get("payapp_order") || "";
+    const token = q.get("payapp_token") || "";
+    const pending = readPayappPending();
+    if (order && token) {
+      watchPayAppOrder(order, token, { max: 20 });
+      return;
+    }
+    if (pending && pending.orderId && pending.token && Date.now() - Number(pending.at || 0) < 2 * 3600 * 1000) {
+      watchPayAppOrder(pending.orderId, pending.token, { max: 20, quiet: true });
+      return;
+    }
+    if (pending) clearPayappPending();
+  }
+
   function mountPay(scope) {
-    if (dodoActive()) mountDodo(scope);
+    const prov = payProvider();
+    if (prov === "dodo") mountDodo(scope);
+    else if (prov === "payapp") mountPayApp(scope);
     else mountPayPal(scope);
   }
 
@@ -1183,7 +1595,7 @@
     if (bindStorageSync._bound) return;
     bindStorageSync._bound = true;
     window.addEventListener("storage", function (e) {
-      if (!e || e.key !== CONFIG.storageKey) return;
+      if (!e || (e.key !== CONFIG.storageKey && e.key !== CONFIG.legacyStorageKey)) return;
       const had = isUnlocked();
       state.purch = loadPurchase();
       if (state.purch) {
@@ -1375,6 +1787,7 @@
 
   function init() {
     handleDodoReturn();
+    handlePayAppReturn();
     bindStorageSync();
     relocalize();
     if (window.I18N) {
@@ -1391,6 +1804,9 @@
       const exp = recordExpiry(state.purch);
       if (exp !== null && exp <= Date.now()) expirePurchase();
     }
+
+    // 결과 화면이 이미 그려진 뒤에 저장된 이용권을 읽은 경우 — 잠금→열림(또는 만료 안내)으로 다시 그린다
+    if ((isUnlocked() || state.expired) && state.type) rerender();
 
     if (state.preview) document.documentElement.setAttribute("data-pro-preview", "1");
 
