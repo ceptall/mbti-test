@@ -11,7 +11,7 @@ MBTI 심화 리포트(`ceptall/mbti-test`)의 유료 레이어는 **PayPal Check
 | PayPal 앱 | `ceptall-tools` |
 | Client ID | `BAAeTO2wh0AOvZnensGcDulQF-lwOSKzJBvh9-LALhnGeVCalm7EO4eif_Hh4KZat4m03_AT6GLWE3zRik` |
 | 통화 / 금액 | `USD` / `2.99` |
-| 이용 기간 | 결제 완료 시점부터 30일 (`accessDays: 30`) |
+| 이용 기간 | 결제 완료 시점부터 24시간 (`accessDays: 1`, `accessHours: 24`) |
 | 상품 설명(결제창) | `ceptall MBTI Deep Insight Report` |
 | SDK | `https://www.paypal.com/sdk/js?client-id=…&currency=USD&intent=capture` |
 
@@ -59,9 +59,9 @@ ceptall 심화 리포트가 함께 열립니다(공용 패스 개념).
 | 콘솔에서 `Pro.config` | 지금 페이지에 적용된 PayPal 설정 확인 |
 | 잠금 해제 초기화 | 콘솔에서 `localStorage.removeItem('ceptall_pro_purchase_v1')` |
 
-## 5. 기간제(30일) 이용권
+## 5. 기간제(24시간) 이용권
 
-- 결제가 COMPLETED 로 끝난 시점 + `accessDays`(30일) 를 `expiresAt` 으로 저장합니다.
+- 결제가 COMPLETED 로 끝난 시점 + `accessDays`(1일 = 24시간) 를 `expiresAt` 으로 저장합니다.
 - 페이지를 열 때 `expiresAt` 이 지났으면 네트워크 없이 바로 잠금으로 돌아갑니다.
 - 이용 기간이 끝나면 잠금 카드에 안내가 뜨고, 다시 결제하면 즉시 열립니다.
 
@@ -99,8 +99,9 @@ PayPal 결제는 그대로 기본값이고, **`?pay=dodo` 플래그로만** Dodo
   결제가 끝나면 원래 창은 `storage` 이벤트로 자동 잠금 해제됩니다.
 
 
-## 앱 단독 30일 이용권 + PayApp(한국어) 분기 (2026-12-25)
+## 앱 단독 24시간 이용권 + PayApp(한국어) 분기 (2026-12-25)
 
+- 이용 기간: 결제 완료 시점부터 **24시간** (`accessDays: 1` · `accessHours: 24`, `expiresAt` = 결제 시각 + 24시간) — "결제한 브라우저에서 24시간 동안 유지됩니다" 안내가 결제 상자에 표시된다.
 - 가격: 한국어(ko) 화면 = 페이앱(PayApp) 원화 **1,900원**, 해외(en·ja·es·zh) = PayPal USD **$1.99**.
   (이전의 `30일 올패스`(3개 앱 묶음) 대신 앱별 단독 결제로 변경 — 다른 앱의 잠금은 열지 않는다.)
 - 결제 수단 분기: `?pay=payapp` 또는 `lang === "ko"` → 페이앱 · `?pay=paypal` → PayPal · `?pay=dodo` → Dodo 테스트 분기.

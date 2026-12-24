@@ -1,5 +1,5 @@
 /* =========================================================
-   결제 설정 — MBTI 심화 리포트 (앱 단독 30일 이용권 · 1,900원 / $1.99)
+   결제 설정 — MBTI 심화 리포트 (앱 단독 24시간 이용권 · 1,900원 / $1.99)
    ---------------------------------------------------------
    · 한국어(ko) 방문자 → 페이앱(PayApp · 원화 1,900원)
    · 해외(en·ja·es·zh) 방문자 → PayPal (USD $1.99)
@@ -16,7 +16,7 @@
       해외 방문자 PayPal 결제 금액(USD). 한국어 방문자는 payapp.krw 원화로 결제합니다.
 
    3) accessDays
-      결제가 완료된 시점부터 30일 동안 이 브라우저에서 '이 앱의' 심화 리포트가 열립니다.
+      결제가 완료된 시점부터 24시간 동안 이 브라우저에서 '이 앱의' 심화 리포트가 열립니다.
       앱마다 저장 키가 달라서 다른 LAB 앱의 잠금은 열어 주지 않습니다.
 
    4) storageKey / legacyStorageKey
@@ -40,8 +40,9 @@ window.PAYPAL_CONFIG = {
   // PayPal JavaScript SDK — Client ID / USD / capture
   sdkUrl: "https://www.paypal.com/sdk/js?client-id=BAAeTO2wh0AOvZnensGcDulQF-lwOSKzJBvh9-LALhnGeVCalm7EO4eif_Hh4KZat4m03_AT6GLWE3zRik&currency=USD&intent=capture",
   // 기간제 이용권 — 결제 완료 시점부터 accessDays일 (이 앱만)
-  accessDays: 30,
-  priceNote: "30일 이용권 · MBTI 심화 리포트",
+  accessDays: 1,
+  accessHours: 24,
+  priceNote: "24시간 이용권 · MBTI 심화 리포트",
   productName: "MBTI 심화 리포트",
   itemDesc: "ceptall MBTI Deep Insight Report",
   appId: "mbti",
