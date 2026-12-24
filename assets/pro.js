@@ -486,7 +486,7 @@
     return { key: r.sameKey || "TF", diff: false };
   }
 
-  function compatRow(r, rank, isWarn) {
+  function compatRow(r, rank, isWarn, tip) {
     const t = TYPES()[r.code];
     const pick = pickAxis(r, rank);
     const p = PAIR[pick.key] || PAIR.TF;
@@ -502,12 +502,13 @@
         ? '<p class="pc-bad">' + esc(pick.diff ? p.diffRisk : p.sameRisk) + '</p>' +
           '<p class="pc-fix">' + tr("이렇게 하면 덜 부딪혀요") + ' — ' + esc(c.fix) + '</p>'
         : '<p>' + esc(r.why) + '</p>' +
-          '<p class="pc-risk">' + esc(pick.diff ? p.diffRisk : p.sameRisk) + '</p>') +
+          '<p class="pc-risk">' + esc(pick.diff ? p.diffRisk : p.sameRisk) + '</p>' +
+          (tip ? '<p class="pc-tip"><b>💬 ' + tr("실제 소통 팁") + '</b>' + esc(tip) + '</p>' : '')) +
       "</div>";
   }
 
   function loveHTML(code, deep, ratios) {
-    const lists = compatLists(code);
+    const lv = deep.love || {};
     // 가장 강하게 기운 축을 갈등 장면으로 쓴다 (그 쪽에서 부딪히기 쉬움)
     let gap = null;
     let gapPct = -1;
@@ -517,68 +518,118 @@
     });
     const cf = CONFLICT[gap || "TF"];
 
-    return secTitle("02", tr("연애 · 결혼 심층"), tr("패턴과 궁합")) +
-      '<div class="pro-card"><h4><span class="ico">💗</span>' + tr("내 연애의 반복 패턴") + '</h4>' +
-      '<p>' + esc(deep.love.pattern) + '</p>' +
-      '<div class="pro-tip"><span class="ti">🔍</span><span><b>' + tr("상대가 서운해하는 지점") + '</b><br>' + esc(deep.love.blind) + '</span></div>' +
+    return secTitle("02", tr("연애 · 결혼 심층"), tr("심리와 갈등")) +
+      '<div class="pro-card"><h4><span class="ico">💗</span>' + tr("연애 심리 깊이 보기") + '</h4>' +
+      (lv.psych ? '<p>' + esc(lv.psych) + '</p>' : '') +
+      '<div class="pro-tip" style="margin-top:11px"><span class="ti">🔍</span><span><b>' + tr("내 연애의 반복 패턴") + '</b><br>' + esc(lv.pattern) + '</span></div>' +
+      '<div class="pro-tip" style="margin-top:7px"><span class="ti">💡</span><span><b>' + tr("상대가 서운해하는 지점") + '</b><br>' + esc(lv.blind) + '</span></div>' +
+      (lv.conflict ? '<div class="pro-tip" style="margin-top:7px"><span class="ti">🌩</span><span><b>' + tr("갈등 패턴과 화해법") + '</b><br>' + esc(lv.conflict) + '</span></div>' : '') +
       "</div>" +
 
-      '<div class="pro-card"><h4><span class="ico">💞</span>' + tr("잘 맞는 유형 TOP 3") + '</h4>' +
-      '<p class="pro-lead">' + tr("응답 비율과 유형 조합으로 계산한 순서예요. 궁합 지수가 높을수록 부딪힘이 적고, 낮을수록 배울 게 많아요.") + '</p>' +
-      '<div class="pro-compat">' + lists.top.map((r, i) => compatRow(r, i + 1, false)).join("") + "</div>" +
+      '<div class="pro-card"><h4><span class="ico">⚡</span>' + tr("이 순간에 갈등이 터져요") + '</h4>' +
+      '<ul class="pro-trig">' + (lv.triggers || []).map((x, i) => '<li><span class="tri-no">' + (i + 1) + '</span><span>' + esc(x) + '</span></li>').join("") + '</ul>' +
+      '<p style="margin-top:12px">' + esc(cf.scene) + '</p>' +
       "</div>" +
 
-      '<div class="pro-card"><h4><span class="ico">⚠️</span>' + tr("주의할 유형 TOP 3") + '</h4>' +
-      '<p class="pro-lead">' + tr("나쁜 궁합이 아니라, 설명 없이 지나가면 서로 상처가 되는 조합이에요. 아래 문장만 기억하면 훨씬 편해져요.") + '</p>' +
-      '<div class="pro-compat">' + lists.warn.map((r, i) => compatRow(r, i + 1, true)).join("") + "</div>" +
-      "</div>" +
-
-      '<div class="pro-card"><h4><span class="ico">🌩</span>' + tr("갈등 패턴과 화해법") + '</h4>' +
-      '<p>' + esc(cf.scene) + '</p>' +
-      '<div class="pro-tip"><span class="ti">🛠</span><span><b>' + tr("화해 문장") + '</b><br>' + esc(deep.love.reconcile) + '</span></div>' +
+      '<div class="pro-card"><h4><span class="ico">🛠</span>' + tr("화해 3단계") + '</h4>' +
+      '<ul class="pro-steps">' + (lv.repair || []).map((x) => '<li>' + esc(x) + '</li>').join("") + '</ul>' +
+      '<div class="pro-tip"><span class="ti">🛠</span><span><b>' + tr("화해 문장") + '</b><br>' + esc(lv.reconcile) + '</span></div>' +
       '<div class="pro-tip" style="margin-top:7px"><span class="ti">✅</span><span><b>' + tr("다음에 이렇게") + '</b><br>' + esc(cf.fix) + '</span></div>' +
       "</div>" +
 
       '<div class="pro-card"><h4><span class="ico">🏠</span>' + tr("같이 살게 된다면") + '</h4>' +
-      '<p>' + esc(deep.love.marriage) + '</p></div>';
+      '<p>' + esc(lv.marriage) + '</p></div>';
+  }
+
+  function compatHTML(code, deep) {
+    const lists = compatLists(code);
+    const tips = deep.pairTips || {};
+    return secTitle("03", tr("잘 맞는 유형 TOP 3"), tr("궁합과 소통")) +
+      '<div class="pro-card"><p class="pro-lead">' + tr("응답 비율과 유형 조합으로 계산한 순서예요. 궁합 지수가 높을수록 부딪힘이 적고, 낮을수록 배울 게 많아요.") + '</p>' +
+      '<div class="pro-compat">' + lists.top.map((r, i) => compatRow(r, i + 1, false, tips[r.code] || "")).join("") + "</div>" +
+      "</div>" +
+
+      '<div class="pro-card"><h4><span class="ico">⚠️</span>' + tr("주의할 유형 TOP 3") + '</h4>' +
+      '<p class="pro-lead">' + tr("나쁜 궁합이 아니라, 설명 없이 지나가면 서로 상처가 되는 조합이에요. 아래 문장만 기억하면 훨씬 편해져요.") + '</p>' +
+      '<div class="pro-compat">' + lists.warn.map((r, i) => compatRow(r, i + 1, true, "")).join("") + "</div>" +
+      "</div>";
   }
 
   function moneyHTML(deep) {
-    return secTitle("03", tr("소비 · 재테크 딥다이브"), tr("새는 곳 찾기")) +
+    const m = deep.money || {};
+    return secTitle("04", tr("소비 · 재테크 딥다이브"), tr("새는 곳 찾기")) +
       '<div class="pro-card"><h4><span class="ico">🎯</span>' + tr("충동소비 트리거") + '</h4>' +
-      '<ul class="pro-trig">' + deep.money.trigger.map((x, i) =>
+      '<ul class="pro-trig">' + (m.trigger || []).map((x, i) =>
         '<li><span class="tri-no">' + (i + 1) + '</span><span>' + esc(x) + '</span></li>').join("") + "</ul>" +
-      '<p style="margin-top:12px">' + esc(deep.money.style) + '</p></div>' +
+      '<p style="margin-top:12px">' + esc(m.style) + '</p></div>' +
+
+      '<div class="pro-card"><h4><span class="ico">🪤</span>' + tr("지출 함정 TOP 3") + '</h4>' +
+      '<ul class="pro-trig">' + (m.traps || []).map((x, i) =>
+        '<li><span class="tri-no">' + (i + 1) + '</span><span>' + esc(x) + '</span></li>').join("") + "</ul></div>" +
 
       '<div class="pro-card"><h4><span class="ico">🧾</span>' + tr("돈이 새는 지점") + '</h4>' +
-      '<p>' + esc(deep.money.leak) + '</p>' +
-      '<div class="pro-tip" style="margin-top:11px"><span class="ti">📌</span><span><b>' + tr("이번 달 규칙") + '</b><br>' + esc(deep.money.rule) + '</span></div></div>' +
+      '<p>' + esc(m.leak) + '</p>' +
+      '<div class="pro-tip" style="margin-top:11px"><span class="ti">📌</span><span><b>' + tr("이번 달 규칙") + '</b><br>' + esc(m.rule) + '</span></div></div>' +
 
       '<div class="pro-card"><h4><span class="ico">🏦</span>' + tr("나에게 맞는 저축 · 투자") + '</h4>' +
-      '<div class="pro-cell"><b>' + tr("저축") + '</b><p>' + esc(deep.money.save) + '</p></div>' +
-      '<div class="pro-cell"><b>' + tr("투자") + '</b><p>' + esc(deep.money.invest) + '</p></div>' +
-      '<p class="pro-fine" style="margin-top:10px">' + tr("※ 투자 정보는 일반적인 성향 안내이며, 종목 추천이나 수익 보장이 아니에요.") + '</p></div>';
+      '<div class="pro-cell"><b>' + tr("저축") + '</b><p>' + esc(m.save) + '</p></div>' +
+      '<div class="pro-cell"><b>' + tr("투자") + '</b><p>' + esc(m.invest) + '</p></div>' +
+      '<p class="pro-fine" style="margin-top:10px">' + tr("※ 투자 정보는 일반적인 성향 안내이며, 종목 추천이나 수익 보장이 아니에요.") + '</p></div>' +
+
+      '<div class="pro-card"><h4><span class="ico">🧺</span>' + tr("매달 지키는 재테크 습관") + '</h4>' +
+      '<div class="pro-fix">' + (m.habits || []).map((x) =>
+        '<div><span class="ti">✓</span><span>' + esc(x) + '</span></div>').join("") + '</div></div>';
   }
 
   function workHTML(deep) {
-    return secTitle("04", tr("커리어 · 협업"), tr("강점과 소진")) +
+    const w = deep.work || {};
+    return secTitle("05", tr("커리어 · 협업"), tr("강점과 소진")) +
       '<div class="pro-card"><h4><span class="ico">🧭</span>' + tr("강점 포지션") + '</h4>' +
-      '<p>' + esc(deep.work.position) + '</p>' +
-      '<p style="margin-top:9px">' + esc(deep.work.role) + '</p></div>' +
+      '<p>' + esc(w.position) + '</p>' +
+      '<p style="margin-top:9px">' + esc(w.role) + '</p></div>' +
+
+      '<div class="pro-card"><h4><span class="ico">🧩</span>' + tr("일하는 방식") + '</h4>' +
+      '<p>' + esc(w.style || "") + '</p>' +
+      '<div class="pro-tip" style="margin-top:11px"><span class="ti">🤝</span><span><b>' + tr("협업 처방전") + '</b></span></div>' +
+      '<ul class="pro-trig" style="margin-top:7px">' + (w.collab || []).map((x, i) =>
+        '<li><span class="tri-no">' + (i + 1) + '</span><span>' + esc(x) + '</span></li>').join("") + '</ul></div>' +
 
       '<div class="pro-card"><h4><span class="ico">🤝</span>' + tr("협업에서 부딪히는 지점") + '</h4>' +
-      '<p>' + esc(deep.work.friction) + '</p>' +
-      '<div class="pro-tip" style="margin-top:11px"><span class="ti">🌱</span><span><b>' + tr("다음 단계") + '</b><br>' + esc(deep.work.growth) + '</span></div></div>' +
+      '<p>' + esc(w.friction) + '</p>' +
+      '<div class="pro-tip" style="margin-top:11px"><span class="ti">🌱</span><span><b>' + tr("다음 단계") + '</b><br>' + esc(w.growth) + '</span></div></div>' +
 
       '<div class="pro-card"><h4><span class="ico">🔋</span>' + tr("번아웃 신호와 회복법") + '</h4>' +
       '<p class="pro-lead">' + tr("아래 신호가 2개 이상 보이면, 지금은 성과보다 회복이 먼저예요.") + '</p>' +
-      '<ul class="pro-signal">' + deep.work.burnout.map((x) =>
+      '<ul class="pro-signal">' + (w.burnout || []).map((x) =>
         '<li><span>⚠️</span><span>' + esc(x) + '</span></li>').join("") + "</ul>" +
-      '<div class="pro-fix">' + deep.work.recover.map((x) =>
+      '<div class="pro-fix">' + (w.recover || []).map((x) =>
         '<div><span class="ti">✓</span><span>' + esc(x) + '</span></div>').join("") + "</div></div>";
   }
 
-  function weeklyHTML(code, deep) {
+  /* ---------- 오늘 · 이번 주 실천 체크리스트 ---------- */
+  const CHECK_KEY = "ceptall_mbti_checklist_v1";
+  function loadChecks() {
+    try { return JSON.parse(localStorage.getItem(CHECK_KEY) || "{}") || {}; } catch (e) { return {}; }
+  }
+  function saveCheck(id, on) {
+    try {
+      const d = loadChecks();
+      if (on) d[id] = 1; else delete d[id];
+      localStorage.setItem(CHECK_KEY, JSON.stringify(d));
+    } catch (e) {}
+  }
+  function chkListHTML(code, kind, title, items) {
+    const done = loadChecks();
+    return '<div class="pro-chk-group"><b class="pcg-t">' + esc(title) + '</b>' +
+      '<ul class="pro-chk">' + (items || []).map(function (x, i) {
+        const id = code + ":" + kind + ":" + i;
+        const on = !!done[id];
+        return '<li><button type="button" class="pro-chk-item' + (on ? " is-done" : "") + '" data-pro-check="' + esc(id) + '" aria-pressed="' + (on ? "true" : "false") + '">' +
+          '<span class="chk-box">' + (on ? "✓" : "") + '</span><span>' + esc(x) + '</span></button></li>';
+      }).join("") + '</ul></div>';
+  }
+
+  function checklistHTML(code, deep) {
     const days = [
       { k: "mon", pick: code[3] },
       { k: "tue", pick: code[0] },
@@ -592,13 +643,15 @@
     rows.push('<div class="pw-row"><span class="pw-day">' + tr("금") + '</span><span>' + (koMode() ? esc(deep.money.trigger[0]) + tr(" 결제는 이번 주 한 번만") : trf("{t} — only one purchase this week", { t: esc(deep.money.trigger[0]) })) + '</span></div>');
     rows.push('<div class="pw-row"><span class="pw-day">' + tr("토") + '</span><span>' + tr("서운함을 참지 말고 한 번은 말로 꺼내기") + '</span></div>');
     rows.push('<div class="pw-row"><span class="pw-day">' + tr("일") + '</span><span>' + esc(deep.work.recover[0]) + '</span></div>');
+    const ck = deep.checklist || {};
 
-    return secTitle("05", tr("나만의 주간 실행 팁"), tr("이번 주")) +
+    return secTitle("06", tr("오늘 · 이번 주 실천 체크리스트"), tr("체크리스트")) +
       '<div class="pro-card">' +
-      '<h4><span class="ico">📅</span>' + tr("요일별로 하나씩") + '</h4>' +
-      '<div class="pro-week">' + rows.join("") + '</div></div>' +
-      '<div class="pro-card"><h4><span class="ico">✍️</span>' + tr("이번 주에 꼭 해볼 것") + '</h4>' +
-      '<ul class="pro-steps">' + deep.weekly.map((x) => '<li>' + esc(x) + '</li>').join("") + "</ul></div>";
+      chkListHTML(code, "today", tr("오늘 바로"), ck.today) +
+      chkListHTML(code, "week", tr("이번 주 안에"), ck.week) +
+      '<p class="pro-fine" style="margin-top:9px">' + tr("체크한 항목은 이 브라우저에 저장돼요") + '</p></div>' +
+      '<div class="pro-card"><h4><span class="ico">📅</span>' + tr("요일별 한 줄") + '</h4>' +
+      '<div class="pro-week">' + rows.join("") + '</div></div>';
   }
 
   function axisHTML(ratios) {
@@ -614,7 +667,7 @@
         '<div class="pa-bar"><i style="width:' + r.pct + '%"></i></div>' +
         '<p>' + esc(note) + '</p></div>';
     }).join("");
-    return secTitle("06", tr("축 정밀 해석"), tr("응답 비율")) +
+    return secTitle("07", tr("축 정밀 해석"), tr("응답 비율")) +
       '<div class="pro-card"><p class="pro-lead">' + tr("같은 유형이라도 비율이 다르면 사람이 달라요. 80% 이상은 강한 편향, 62% 이하는 경계선으로 읽었어요.") + '</p>' + rows + "</div>";
   }
 
@@ -630,9 +683,10 @@
       '<div class="pro-wrap">' +
       summaryHTML(code, deep, ratios, idx) +
       loveHTML(code, deep, ratios) +
+      compatHTML(code, deep) +
       moneyHTML(deep) +
       workHTML(deep) +
-      weeklyHTML(code, deep) +
+      checklistHTML(code, deep) +
       axisHTML(ratios) +
       '<p class="pro-fine">' + tr("MBTI는 공식 심리검사가 아니라 재미로 보는 성격 유형이에요. 이 리포트는 응답과 유형을 바탕으로 만든 참고용 해석입니다.") + '</p>' +
       "</div>";
@@ -751,6 +805,18 @@
           state.preview = false;
           rerender();
         }
+      });
+    });
+    Array.prototype.forEach.call(root.querySelectorAll("[data-pro-check]"), function (btn) {
+      btn.addEventListener("click", function (e) {
+        e.preventDefault();
+        const id = btn.getAttribute("data-pro-check");
+        const on = !btn.classList.contains("is-done");
+        btn.classList.toggle("is-done", on);
+        btn.setAttribute("aria-pressed", on ? "true" : "false");
+        const box = btn.querySelector(".chk-box");
+        if (box) box.textContent = on ? "✓" : "";
+        saveCheck(id, on);
       });
     });
   }
