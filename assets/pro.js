@@ -146,10 +146,12 @@
     state.purch = rec;
     state.expired = false;
     try { localStorage.setItem(CONFIG.storageKey, JSON.stringify(rec)); } catch (e) {}
+    bridgeMirrorPresent();
   }
   function clearPurchase() {
     state.purch = null;
     try { localStorage.removeItem(CONFIG.storageKey); } catch (e) {}
+    bridgeMirrorClear(CONFIG.storageKey);
   }
   // 기간제 이용권 — 저장된 만료 시각이 없으면 결제 시각 + accessDays일
   function recordExpiry(rec) {
@@ -173,6 +175,7 @@
     state.purch = null;
     state.expired = true;
     try { localStorage.removeItem(CONFIG.storageKey); } catch (e) {}
+    bridgeMirrorClear(CONFIG.storageKey);
   }
   function fmtDay(iso) {
     const t = Date.parse(iso || "");
@@ -183,6 +186,89 @@
   function isUnlocked() {
     return !!(state.preview || recordValid(state.purch));
   }
+
+  /* ---------- 부모 도메인(ceptall.co.kr) 이용권 미러 ----------
+     iOS Safari ITP 로 이 iframe(제3자)의 localStorage 가 비워지는 것에 대비해,
+     24시간 이용권(주문) 기록을 부모 페이지(1차 도메인) localStorage 에도 함께 저장하고 부팅 시 되돌려받는다. */
+  var PARENT_SYNC_ORIGIN = "https://ceptall.co.kr";
+  var bridgeApplying = false;
+  function bridgeOn() { return !!(window.parent && window.parent !== window); }
+  function bridgePost(msg) { if (!bridgeOn()) return; try { window.parent.postMessage(msg, PARENT_SYNC_ORIGIN); } catch (e) {} }
+  function bridgeKeyList() {
+    var out = [CONFIG.storageKey];
+    if (typeof legacyKeys === "function") { legacyKeys().forEach(function (k) { if (k) out.push(k); }); }
+    else if (CONFIG.legacyStorageKey) { out.push(CONFIG.legacyStorageKey); }
+    return out.filter(function (k, i, a) { return k && a.indexOf(k) === i; });
+  }
+  /* 저장소에 실제로 있는 값만 부모에 밀어 둔다 (빈 이프레임이 부모 미러를 지우지 않도록) */
+  function bridgeMirrorPresent() {
+    if (bridgeApplying) return;
+    try {
+      var app = String(CONFIG.appId || "");
+      bridgeKeyList().forEach(function (k) {
+        var v = null;
+        try { v = localStorage.getItem(k); } catch (e) { v = null; }
+        if (v !== null && v !== "") bridgePost({ type: "lab-sync-storage", app: app, key: k, value: v });
+      });
+    } catch (e) {}
+  }
+  /* 해제·만료처럼 이 앱 전용 기록을 지웠을 때는 부모 미러에서도 지운다 */
+  function bridgeMirrorClear(key) {
+    if (bridgeApplying) return;
+    try { bridgePost({ type: "lab-sync-storage", app: String(CONFIG.appId || ""), key: String(key || CONFIG.storageKey), value: null }); } catch (e) {}
+  }
+  function bridgeRequest() {
+    try { bridgePost({ type: "lab-req-storage", app: String(CONFIG.appId || ""), keys: bridgeKeyList() }); } catch (e) {}
+  }
+  function bridgePickIncoming(cur, incoming) {
+    /* 로컬에 이미 기록이 있으면 로컬 우선. 로컬이 없거나 만료·손상이면 부모 기록을 쓴다. */
+    if (!incoming || !incoming.orderId) return false;
+    if (!cur || !cur.orderId) return true;
+    var curValid = recordValid(cur);
+    var newValid = recordValid(incoming);
+    if (curValid && !newValid) return false;
+    if (!curValid && newValid) return true;
+    return (recordExpiry(incoming) || 0) > (recordExpiry(cur) || 0);
+  }
+  function bridgeApply(data) {
+    if (!data || typeof data !== "object") return;
+    var changed = false;
+    var keys = bridgeKeyList();
+    bridgeApplying = true;
+    try {
+      Object.keys(data).forEach(function (k) {
+        if (keys.indexOf(k) < 0) return;
+        var v = data[k];
+        if (typeof v !== "string" || !v) return;
+        var incoming = null;
+        try { incoming = JSON.parse(v); } catch (e) { incoming = null; }
+        if (!incoming || !incoming.orderId) return;
+        var curRaw = null;
+        try { curRaw = localStorage.getItem(k); } catch (e) { curRaw = null; }
+        if (curRaw === v) return;
+        var cur = null;
+        try { cur = curRaw ? JSON.parse(curRaw) : null; } catch (e) { cur = null; }
+        if (!bridgePickIncoming(cur, incoming)) return;
+        try { localStorage.setItem(k, v); changed = true; } catch (e) {}
+      });
+    } finally { bridgeApplying = false; }
+    if (!changed) return;
+    var had = isUnlocked();
+    state.purch = loadPurchase();
+    if (state.purch) {
+      var exp = recordExpiry(state.purch);
+      if (exp !== null && exp <= Date.now()) { state.purch = null; state.expired = true; }
+    }
+    if (state.type || state.id || state.tarot || state.saju) rerender();
+    if (!had && isUnlocked()) { try { toast(pt("opened")); } catch (e) {} }
+  }
+  window.addEventListener("message", function (e) {
+    if (e.origin !== PARENT_SYNC_ORIGIN) return;
+    var d = e.data;
+    if (!d || typeof d !== "object" || d.type !== "lab-storage") return;
+    if (String(d.app) !== String(CONFIG.appId || "")) return;
+    bridgeApply(d.data);
+  });
 
   /* =========================================================
      축 · 유형 해석 테이블
@@ -1936,6 +2022,8 @@
       const exp = recordExpiry(state.purch);
       if (exp !== null && exp <= Date.now()) expirePurchase();
     }
+    /* 지금 저장소에 남아 있는 이용권 기록을 부모 미러에도 밀어 둔다 (이 업데이트 전 결제분 포함) */
+    bridgeMirrorPresent();
 
     // 결과 화면이 이미 그려진 뒤에 저장된 이용권을 읽은 경우 — 잠금→열림(또는 만료 안내)으로 다시 그린다
     if ((isUnlocked() || state.expired) && state.type) rerender();
@@ -1978,4 +2066,8 @@
   } else {
     bootPro();
   }
+  /* 부모 도메인 미러 요청 — 부팅 직후와, 부모 리스너가 늦게 붙었을 때를 위해 몇 번 더 보낸다 */
+  bridgeRequest();
+  window.addEventListener("load", function () { bridgeRequest(); setTimeout(bridgeRequest, 700); });
+  setTimeout(bridgeRequest, 400);
 })(window, document);
